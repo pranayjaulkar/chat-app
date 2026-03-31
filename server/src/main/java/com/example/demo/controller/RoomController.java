@@ -3,7 +3,6 @@ package com.example.demo.controller;
 import com.example.demo.dto.CreateRoomData;
 import com.example.demo.dto.RoomResponse;
 import com.example.demo.dto.UpdateRoomData;
-import com.example.demo.model.Room;
 import com.example.demo.service.CustomUserDetails;
 import com.example.demo.service.RoomService;
 import org.slf4j.Logger;
@@ -12,8 +11,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
@@ -31,7 +30,7 @@ public class RoomController {
 
     //    get rooms of user
     @GetMapping
-    public Page<Room> getAllRooms(@AuthenticationPrincipal CustomUserDetails userDetails, @RequestParam Integer page, @RequestParam Integer pageSize) {
+    public Page<RoomResponse> getAllRooms(@AuthenticationPrincipal CustomUserDetails userDetails, @RequestParam Integer page, @RequestParam Integer pageSize) {
         Pageable pageable = PageRequest.of(page, pageSize);
         return roomService.getRoomsByUser(userDetails.getUserId(), pageable);
     }
@@ -46,5 +45,10 @@ public class RoomController {
     @PatchMapping("/{roomId}")
     public RoomResponse updateRoom(@RequestBody UpdateRoomData room, @AuthenticationPrincipal CustomUserDetails userDetails, @PathVariable UUID roomId) {
         return roomService.updateRoom(room, roomId);
+    }
+
+    @DeleteMapping("/{roomId}")
+    public void deleteRoom(@PathVariable UUID roomId, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        roomService.deleteRoom(roomId, userDetails.getUserId());
     }
 }

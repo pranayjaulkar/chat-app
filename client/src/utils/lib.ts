@@ -1,4 +1,4 @@
-import { isErrorResponse } from "@/types/ErrorResponse";
+import { isErrorResponse } from "@/types/";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 

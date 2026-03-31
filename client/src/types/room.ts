@@ -1,9 +1,14 @@
 export type RoomType = "DIRECT" | "GROUP";
 
-export interface User {
+export interface RoomParticipant {
   id: string;
-  name: string;
-  email?: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  email: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Room {
@@ -13,7 +18,7 @@ export interface Room {
   createdAt: string;
   createdBy: string;
   updatedAt: string;
-  participants: User[];
+  participants: RoomParticipant[];
 }
 
 export function isRoom(obj: any): obj is Room {
@@ -28,7 +33,28 @@ export function isRoom(obj: any): obj is Room {
     typeof obj.createdBy === "string" &&
     Array.isArray(obj.participants) &&
     obj.participants.every(
-      (p: any) => p && typeof p === "object" && typeof p.id === "string" && typeof p.name === "string"
+      (p: any) =>
+        p &&
+        typeof p === "object" &&
+        typeof p.id === "string" &&
+        typeof p.username === "string" &&
+        typeof p.firstName === "string" &&
+        typeof p.lastName === "string" &&
+        typeof p.fullName === "string" &&
+        typeof p.email === "string"
     )
   );
 }
+
+export type CreateRoomPayload = {
+  name: string;
+  type: RoomType;
+  participants: string[];
+};
+
+export type UpdateRoomPayload = {
+  id?: string;
+  name: string;
+  type: RoomType;
+  participants: string[];
+};

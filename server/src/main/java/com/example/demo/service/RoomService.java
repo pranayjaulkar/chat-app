@@ -11,6 +11,7 @@ import com.example.demo.model.RoomType;
 import com.example.demo.model.User;
 import com.example.demo.repository.RoomRepository;
 import com.example.demo.repository.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -38,13 +39,11 @@ public class RoomService {
             return errors;
         }
 
-        if (room instanceof UpdateRoomData && room.getId().isEmpty()) {
-            errors.add("'id' is required");
-        }
+        if (room.getName() == null || room.getName().isBlank())
+            errors.add("'name' is required");
 
-        if (room.getName() == null || room.getName().isBlank()) errors.add("'name' is required");
-
-        if (room.getType() == null || !EnumSet.allOf(RoomType.class).stream().map(Enum::name).toList().contains(room.getType().name()))
+        if (room.getType() == null
+                || !EnumSet.allOf(RoomType.class).stream().map(Enum::name).toList().contains(room.getType().name()))
             errors.add("'type' is required");
 
         if (room.getParticipants() == null || room.getParticipants().isEmpty())
@@ -53,23 +52,26 @@ public class RoomService {
         return errors;
     }
 
-    public Page<Room> getRoomsByUser(UUID userId, Pageable pageable) {
+    public Page<RoomResponse> getRoomsByUser(UUID userId, Pageable pageable) {
         User user = userRepository.findById(userId).orElseThrow(() -> new ApiException("USER_NOT_FOUND", "user not found with ID: " + userId));
-        return roomRepository.findRoomsByUser(user, pageable);
+        return roomRepository.findRoomsByUser(user, pageable).map(RoomResponse::new);
     }
 
     public RoomResponse createRoom(CreateRoomData roomData, UUID userId) {
         List<String> errors = validateRoom(roomData);
-        if (!errors.isEmpty()) throw new ApiException("ROOM_VALIDATION_ERROR", errors.toString());
+        if (!errors.isEmpty())
+            throw new ApiException("ROOM_VALIDATION_ERROR", errors.toString());
         Room room = new Room();
         room.setName(roomData.getName());
         room.setType(roomData.getType());
         room.setCreatedBy(userId);
         Set<RoomParticipant> participants = new HashSet<>();
-        roomData.getParticipants().add(userId);
+        Set<UUID> participantIds = new HashSet<>(roomData.getParticipants());
+        participantIds.add(userId);
 
-        for (UUID participantId : roomData.getParticipants()) {
-            User user = userRepository.findById(participantId).orElseThrow(() -> new ApiException("USER_NOT_FOUND", "user not found with ID: " + userId.toString()));
+        for (UUID participantId : participantIds) {
+            User user = userRepository.findById(participantId)
+                    .orElseThrow(() -> new ApiException("USER_NOT_FOUND", "user not found with ID: " + participantId));
             RoomParticipant participant = new RoomParticipant();
             participant.setUser(user);
             participant.setRoom(room);
@@ -84,13 +86,14 @@ public class RoomService {
     public RoomResponse updateRoom(UpdateRoomData roomData, UUID roomId) {
 
         List<String> errors = validateRoom(roomData);
-        if (!errors.isEmpty()) throw new ApiException("ROOM_VALIDATION_ERROR", errors.toString());
+        if (!errors.isEmpty())
+            throw new ApiException("ROOM_VALIDATION_ERROR", errors.toString());
 
-        Room room = roomRepository.findById(roomId).orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
 
         room.setName(roomData.getName());
         room.setType(roomData.getType());
-
 
         Set<UUID> newParticipantIds = new HashSet<>(roomData.getParticipants());
         Set<UUID> existingParticipantIds = new HashSet<>();
@@ -125,10 +128,19 @@ public class RoomService {
             }
         }
 
-
         Room updatedRoom = roomRepository.save(room);
         return new RoomResponse(updatedRoom);
     }
 
+    public void deleteRoom(UUID roomId, UUID userId) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
+
+        if (!room.getCreatedBy().equals(userId)) {
+            throw new ApiException("FORBIDDEN", HttpStatus.FORBIDDEN, "You are not allowed to delete this room");
+        }
+
+        roomRepository.delete(room);
+    }
 
 }

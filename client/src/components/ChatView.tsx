@@ -1,12 +1,20 @@
+import type { Room } from "@/types/room";
 import { User } from "lucide-react";
 
-export default function ChatView() {
-  const currentChat = {
-    user: {
-      name: "Pranay",
-      bio: "Sometimes you need to distance yourself to see things clearly.",
-    },
-  };
+type Props = {
+  room: Room | null;
+  currentUserId?: string;
+};
+
+export default function ChatView({ room, currentUserId }: Props) {
+  const otherParticipant = room?.participants.find((participant) => participant.id !== currentUserId);
+  const title = room ? room.name || otherParticipant?.fullName || "Untitled chat" : "Select a chat";
+  const subtitle = room
+    ? room.type === "GROUP"
+      ? `${room.participants.length} participants`
+      : otherParticipant?.email || ""
+    : "Choose a conversation from the left panel";
+
   return (
     <div className="flex flex-col flex-grow bg-zinc-800">
       <div className="flex items-center py-2 px-4">
@@ -15,8 +23,8 @@ export default function ChatView() {
             <User />
           </div>
           <div className="flex flex-col">
-            <h3 className="text-white">{currentChat.user.name}</h3>
-            <p className="text-gray-400 text-sm">{currentChat.user.bio}</p>
+            <h3 className="text-white">{title}</h3>
+            <p className="text-gray-400 text-sm">{subtitle}</p>
           </div>
         </div>
       </div>
