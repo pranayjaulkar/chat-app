@@ -28,8 +28,8 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    public UserResponse signup(@RequestBody User user) {
-        return authService.signupUser(user);
+    public UserResponse signup(@RequestBody User user, HttpServletRequest request) {
+        return authService.signupUser(request, user);
     }
 
 }

@@ -8,7 +8,7 @@ import { isErrorResponse } from "@/types";
 import { isRoom, type Room } from "@/types/room";
 import { GEN_ERROR_MESSAGE } from "@/utils/constants";
 import { AxiosError } from "axios";
-import { Plus } from "lucide-react";
+import { Copy, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 
@@ -74,11 +74,36 @@ export default function Home() {
     }
   };
 
+  const handleCopyUserId = async () => {
+    if (!user?.id) return;
+    try {
+      await navigator.clipboard.writeText(user.id);
+      toast.success("User ID copied");
+    } catch {
+      toast.error("Unable to copy user ID");
+    }
+  };
+
   return (
     <div className="w-screen h-screen flex">
       <div className="md:w-2/6 bg-zinc-800 flex flex-col">
         <div className="w-full flex items-center justify-between text-white px-4 py-1 border-b border-zinc-700">
-          <h1>Chat App</h1>
+          <div className="flex flex-col">
+            <h1>Chat App</h1>
+            <div className="flex items-center gap-1">
+              <p className="text-[13px] text-zinc-300">Your ID: {user?.id || "N/A"}</p>
+              {user?.id && (
+                <button
+                  type="button"
+                  onClick={handleCopyUserId}
+                  className="text-zinc-300 hover:text-white p-1 rounded hover:bg-zinc-700"
+                  title="Copy user ID"
+                >
+                  <Copy className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
           <button
             type="button"
             onClick={openCreateModal}

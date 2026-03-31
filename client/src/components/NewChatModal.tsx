@@ -7,7 +7,7 @@ import { AxiosError } from "axios";
 import { isErrorResponse } from "@/types/";
 import { GEN_ERROR_MESSAGE } from "@/utils/constants";
 import { useRoomStore } from "@/hooks/useRoomsStore";
-import type { Room } from "@/types/room";
+import type { Room, RoomType } from "@/types/room";
 import { createRoom, updateRoom } from "@/api/rooms";
 
 type Props = {
@@ -19,8 +19,9 @@ export default function NewChatModal({ roomToEdit, onClose }: Props) {
 	const user = useUserStore((state) => state.user);
 	const { upsertRoom, setSelectedRoomId } = useRoomStore();
 
-	const [participantId, setParticipantId] = useState("");
+	const [participantIds, setParticipantIds] = useState("");
 	const [chatName, setChatName] = useState("");
+	const [roomType, setRoomType] = useState<RoomType>("DIRECT");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const isEditMode = !!roomToEdit;
@@ -31,8 +32,13 @@ export default function NewChatModal({ roomToEdit, onClose }: Props) {
 		const editableParticipant = roomToEdit.participants.find(
 			(participant) => participant.id !== user.id,
 		);
-		setParticipantId(editableParticipant?.id || "");
+		const ids = roomToEdit.participants
+			.filter((participant) => participant.id !== user.id)
+			.map((participant) => participant.id)
+			.join(", ");
+		setParticipantIds(ids || editableParticipant?.id || "");
 		setChatName(roomToEdit.name || "");
+		setRoomType(roomToEdit.type);
 	}, [roomToEdit, user?.id]);
 
 	const handleSubmit = async (event: React.FormEvent) => {
@@ -41,8 +47,18 @@ export default function NewChatModal({ roomToEdit, onClose }: Props) {
 			toast.error("User ID is missing");
 			return;
 		}
-		if (!participantId.trim()) {
-			toast.error("Participant ID is required");
+		const participants = participantIds
+			.split(",")
+			.map((id) => id.trim())
+			.filter(Boolean);
+
+		if (participants.length === 0) {
+			toast.error("At least one participant ID is required");
+			return;
+		}
+
+		if (roomType === "DIRECT" && participants.length !== 1) {
+			toast.error("Direct chat must have exactly one participant ID");
 			return;
 		}
 		if (!chatName.trim()) {
@@ -53,10 +69,13 @@ export default function NewChatModal({ roomToEdit, onClose }: Props) {
 		setIsSubmitting(true);
 
 		try {
+			const payloadParticipants = Array.from(
+				new Set([...participants, user.id]),
+			);
 			const payload = {
 				name: chatName.trim(),
-				type: "DIRECT" as const,
-				participants: [participantId.trim()],
+				type: roomType,
+				participants: payloadParticipants,
 			};
 
 			const room =
@@ -92,11 +111,26 @@ export default function NewChatModal({ roomToEdit, onClose }: Props) {
 					onSubmit={handleSubmit}
 				>
 					<div className="flex flex-col space-y-2">
-						<h3 className="text-lg">Participant ID</h3>
+						<h3 className="text-lg">Conversation Type</h3>
+						<select
+							className="h-9 rounded-md border border-zinc-600 bg-zinc-700 px-3 text-sm"
+							value={roomType}
+							onChange={(e) => setRoomType(e.target.value as RoomType)}
+						>
+							<option value="DIRECT">Direct</option>
+							<option value="GROUP">Group</option>
+						</select>
+					</div>
+					<div className="flex flex-col space-y-2">
+						<h3 className="text-lg">
+							{roomType === "GROUP"
+								? "Participant IDs (comma separated)"
+								: "Participant ID"}
+						</h3>
 						<Input
 							type="text"
-							value={participantId}
-							onChange={(e) => setParticipantId(e.target.value)}
+							value={participantIds}
+							onChange={(e) => setParticipantIds(e.target.value)}
 						/>
 					</div>
 					<div className="flex flex-col space-y-2">

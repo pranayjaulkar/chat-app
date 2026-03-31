@@ -5,6 +5,7 @@ export type ErrorCode =
   | "USER_VALIDATION_ERRORS"
   | "ROOM_NOT_FOUND"
   | "ROOM_VALIDATION_ERROR"
+  | "MESSAGE_VALIDATION_ERROR"
   | "FORBIDDEN";
 
 export type ErrorResponse = {

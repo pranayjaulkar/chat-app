@@ -1,5 +1,7 @@
 package com.example.demo.service;
 
+import com.example.demo.dto.CreateMessageData;
+import com.example.demo.dto.MessageResponse;
 import com.example.demo.exception.ApiException;
 import com.example.demo.model.Message;
 import com.example.demo.model.Room;
@@ -7,6 +9,8 @@ import com.example.demo.model.User;
 import com.example.demo.repository.MessageRepository;
 import com.example.demo.repository.RoomRepository;
 import com.example.demo.repository.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -18,31 +22,54 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final RoomRepository roomRepository;
     private final UserRepository userRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public MessageService(MessageRepository messageRepository,
                           RoomRepository roomRepository,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          SimpMessagingTemplate messagingTemplate) {
         this.messageRepository = messageRepository;
         this.roomRepository = roomRepository;
         this.userRepository = userRepository;
+        this.messagingTemplate = messagingTemplate;
     }
 
-    public Page<Message> getMessages(Pageable pageable, UUID roomId) {
-        Room r = new Room();
-        r.setId(roomId);
+    public Page<MessageResponse> getMessages(Pageable pageable, UUID roomId, UUID userId) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
 
-        return this.messageRepository.findAllByRoom(r, pageable);
+        boolean isParticipant = room.getParticipants().stream()
+                .anyMatch(participant -> participant.getUser().getId().equals(userId));
+        if (!isParticipant) {
+            throw new ApiException("FORBIDDEN", HttpStatus.FORBIDDEN, "You are not a participant of this room");
+        }
+
+        return this.messageRepository.findAllByRoom(room, pageable).map(MessageResponse::new);
     }
 
-    public String createMessage(String message, UUID roomId, UUID userId) {
-        Room r = roomRepository.findById(roomId).orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "sfdasdfasdf"));
-        User u = userRepository.findById(userId).orElseThrow(() -> new ApiException("USER_NOT_FOUND", "sfdasdfasdf"));
+    public MessageResponse createMessage(CreateMessageData messageData, UUID roomId, UUID userId) {
+        if (messageData == null || messageData.getContent() == null || messageData.getContent().isBlank()) {
+            throw new ApiException("MESSAGE_VALIDATION_ERROR", "Message content is required");
+        }
 
-        Message m = new Message();
-        m.setContent(message);
-        m.setRoom(r);
-        m.setSender(u);
-        messageRepository.save(m);
-        return "success";
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
+        User sender = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException("USER_NOT_FOUND", "User not found with ID: " + userId));
+
+        boolean isParticipant = room.getParticipants().stream()
+                .anyMatch(participant -> participant.getUser().getId().equals(userId));
+        if (!isParticipant) {
+            throw new ApiException("FORBIDDEN", HttpStatus.FORBIDDEN, "You are not a participant of this room");
+        }
+
+        Message message = new Message();
+        message.setContent(messageData.getContent().trim());
+        message.setRoom(room);
+        message.setSender(sender);
+
+        MessageResponse response = new MessageResponse(messageRepository.save(message));
+        messagingTemplate.convertAndSend("/topic/rooms/" + roomId + "/messages", response);
+        return response;
     }
 }

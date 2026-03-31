@@ -1,5 +1,6 @@
 import type { Room } from "@/types/room";
-import { Pencil, Trash2, User } from "lucide-react";
+import { EllipsisVertical, Pencil, Trash2, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
   chat: Room;
@@ -11,9 +12,23 @@ type Props = {
 };
 
 export default function ChatListRow({ chat, currentUserId, isSelected, onSelect, onEdit, onDelete }: Props) {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
   const otherParticipant = chat.participants.find((participant) => participant.id !== currentUserId);
-  const title = chat.name || otherParticipant?.fullName || "Untitled chat";
+  const title = chat.type === "GROUP" ? chat.name || "Untitled group" : chat.name || otherParticipant?.fullName || "Untitled chat";
   const subtitle = chat.type === "GROUP" ? `${chat.participants.length} participants` : otherParticipant?.email || "";
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
 
   return (
     <div
@@ -31,27 +46,45 @@ export default function ChatListRow({ chat, currentUserId, isSelected, onSelect,
         <h3 className="text-white text-sm font-semibold truncate">{title}</h3>
         <h5 className="text-gray-400 text-[13px] truncate">{subtitle}</h5>
       </div>
-      <div className="flex items-center gap-1 ml-2">
+
+      <div className="relative ml-2" ref={menuRef}>
         <button
           type="button"
           className="text-gray-300 hover:text-white hover:bg-zinc-600 rounded p-1"
           onClick={(event) => {
             event.stopPropagation();
-            onEdit();
+            setIsMenuOpen((prev) => !prev);
           }}
         >
-          <Pencil className="size-4" />
+          <EllipsisVertical className="size-4" />
         </button>
-        <button
-          type="button"
-          className="text-red-300 hover:text-red-200 hover:bg-zinc-600 rounded p-1"
-          onClick={(event) => {
-            event.stopPropagation();
-            onDelete();
-          }}
-        >
-          <Trash2 className="size-4" />
-        </button>
+
+        {isMenuOpen && (
+          <div className="absolute right-0 top-8 z-20 w-32 bg-zinc-900 border border-zinc-700 rounded-md py-1 shadow-lg">
+            <button
+              type="button"
+              className="w-full px-3 py-2 text-sm text-left text-zinc-200 hover:bg-zinc-700 flex items-center gap-2"
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsMenuOpen(false);
+                onEdit();
+              }}
+            >
+              <Pencil className="size-4" /> Edit
+            </button>
+            <button
+              type="button"
+              className="w-full px-3 py-2 text-sm text-left text-red-300 hover:bg-zinc-700 flex items-center gap-2"
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsMenuOpen(false);
+                onDelete();
+              }}
+            >
+              <Trash2 className="size-4" /> Delete
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

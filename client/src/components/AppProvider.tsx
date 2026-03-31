@@ -1,5 +1,7 @@
 import { getUser } from "@/api/user";
+import { useSocketStore } from "@/hooks/useSocketStore";
 import { useUserStore } from "@/hooks/useUserStore";
+import { initStompClient } from "@/lib/stomp";
 import { handleError } from "@/utils/lib";
 import { AxiosError } from "axios";
 import { useEffect, useState } from "react";
@@ -12,7 +14,9 @@ type Props = {
 
 export default function AppProvider({ children }: Props) {
   const [loading, setLoading] = useState(true);
+  const user = useUserStore((state) => state.user);
   const setUser = useUserStore((state) => state.setUser);
+  const setSocketClient = useSocketStore((state) => state.setClient);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -45,6 +49,21 @@ export default function AppProvider({ children }: Props) {
 
     fetchUser();
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setSocketClient(null);
+      return;
+    }
+
+    const client = initStompClient();
+    setSocketClient(client);
+
+    return () => {
+      client.deactivate();
+      setSocketClient(null);
+    };
+  }, [user?.id, setSocketClient]);
 
   if (loading) return <Spinner />;
   return <>{children}</>;
