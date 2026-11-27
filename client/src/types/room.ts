@@ -28,7 +28,29 @@ export function isRoom(obj: any): obj is Room {
     typeof obj.createdBy === "string" &&
     Array.isArray(obj.participants) &&
     obj.participants.every(
-      (p: any) => p && typeof p === "object" && typeof p.id === "string" && typeof p.name === "string"
+      (p: any) => p && typeof p === "object" && typeof p.id === "string" && typeof p.name === "string",
     )
   );
+}
+
+export interface CreateRoomData {
+  name: string;
+  type: "DIRECT" | "GROUP";
+  participants: string[];
+}
+
+export interface UpdateRoomData {
+  name?: string;
+  type?: "DIRECT" | "GROUP";
+}
+
+export interface PaginatedRooms {
+  content: Room[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
 }

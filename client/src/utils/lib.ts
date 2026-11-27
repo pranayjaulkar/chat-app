@@ -1,13 +1,9 @@
-import { isErrorResponse } from "@/types/ErrorResponse";
+import { isErrorResponse } from "@/types";
 import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 
 export const handleError = (error: Error | AxiosError) => {
-  if (
-    error instanceof AxiosError &&
-    error.response?.data &&
-    isErrorResponse(error.response?.data)
-  ) {
+  if (error instanceof AxiosError && error.response?.data && isErrorResponse(error.response?.data)) {
     const resData = error.response.data;
     if (resData.errorCode !== "UNKNOWN_ERROR") {
       toast.error(resData.message);

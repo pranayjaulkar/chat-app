@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { useUserStore } from "@/hooks/useUserStore";
@@ -8,52 +9,181 @@ import { AxiosError } from "axios";
 import { isErrorResponse } from "@/types/";
 import { GEN_ERROR_MESSAGE } from "@/utils/constants";
 import { useRoomStore } from "@/hooks/useRoomsStore";
-import { isRoom } from "@/types/room";
+import { isRoom, type Room } from "@/types/room";
+import { X, Loader2 } from "lucide-react";
 
-export default function NewChatModal() {
+interface NewChatModalProps {
+  onClose: () => void;
+  onCreated?: (room: Room) => void;
+}
+
+export default function NewChatModal({
+  onClose,
+  onCreated,
+}: NewChatModalProps) {
   const [chatId, setChatId] = useState("");
   const [chatName, setChatName] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const user = useUserStore((state) => state.user);
-  const { setRooms } = useRoomStore();
+  const setRooms = useRoomStore((state) => state.setRooms);
 
-  const handleNewChat = async () => {
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSubmitting) onClose();
+    };
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [onClose, isSubmitting]);
+
+  const handleNewChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const trimmedChatId = chatId.trim();
+    const trimmedChatName = chatName.trim();
+
+    if (!trimmedChatId || !trimmedChatName) {
+      toast.error("Please fill in all fields.");
+      return;
+    }
+
+    if (!user?.id) {
+      toast.error("You must be logged in to create a chat.");
+      return;
+    }
+
+    if (trimmedChatId === user.id) {
+      toast.error("You cannot create a chat with yourself.");
+      return;
+    }
+
     try {
-      if (user?.id) {
-        const roomData = {
-          name: chatName,
-          type: "DIRECT",
-          participants: [user.id, chatId],
-        };
+      setIsSubmitting(true);
 
-        const res = await api.post("/rooms", roomData);
-        toast.success(`Create chat ${chatName}`);
-        if (isRoom(res.data)) setRooms((prev) => [...prev, res.data]);
+      const roomData = {
+        name: trimmedChatName,
+        type: "DIRECT",
+        participants: [user.id, trimmedChatId],
+      };
+
+      const res = await api.post("/rooms", roomData);
+
+      if (!isRoom(res.data)) {
+        toast.error("The server returned an invalid room response.");
+        return;
       }
+
+      const newRoom = res.data as Room;
+
+      setRooms((prev) => {
+        if (prev.some((room) => room.id === newRoom.id)) return prev;
+        return [...prev, newRoom];
+      });
+
+      toast.success(`Chat "${trimmedChatName}" created successfully.`);
+      onCreated?.(newRoom);
+      onClose();
     } catch (error) {
-      if (error instanceof AxiosError && isErrorResponse(error.response?.data)) {
-        if (error.response.data.errorCode !== "UNKNOWN_ERROR") {
-          toast.error(error.response.data.message);
+      if (
+        error instanceof AxiosError &&
+        isErrorResponse(error.response?.data)
+      ) {
+        const response = error.response.data;
+
+        if (response.errorCode !== "UNKNOWN_ERROR") {
+          toast.error(response.message);
           return;
         }
       }
+
       toast.error(GEN_ERROR_MESSAGE);
+    } finally {
+      setIsSubmitting(false);
     }
   };
+
   return (
-    <div className="fixed top-0 left-0 w-screen h-screen flex items-center justify-center z-50 bg-[rgba(0,0,0,0.4)]">
-      <div className="text-white p-4 w-96 rounded-lg border border-gray-700 bg-zinc-800">
-        <form className="flex flex-col space-y-4">
-          <div className="flex flex-col space-y-2">
-            <h3 className="text-lg">Chat ID</h3>
-            <Input type="text" value={chatId} onChange={(e) => setChatId(e.target.value)} />
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) onClose();
+      }}
+    >
+      <div className="w-full max-w-md rounded-xl border border-zinc-700 bg-zinc-800 p-5 shadow-xl text-white">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h2 className="text-lg font-semibold">New conversation</h2>
+            <p className="text-xs text-zinc-400 mt-1">
+              Start chatting with someone new.
+            </p>
           </div>
-          <div className="flex flex-col space-y-2">
-            <label>Chat name</label>
-            <Input type="text" value={chatName} onChange={(e) => setChatName(e.target.value)} />
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="text-zinc-400 hover:text-white disabled:opacity-40"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleNewChat} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="chat-id" className="text-sm font-medium">
+              User ID
+            </label>
+            <Input
+              id="chat-id"
+              value={chatId}
+              onChange={(e) => setChatId(e.target.value)}
+              placeholder="Enter the user's ID"
+              disabled={isSubmitting}
+              required
+              className="bg-zinc-700 border-zinc-600 text-white"
+            />
           </div>
-          <Button onClick={handleNewChat} className="cursor-pointer" type="submit">
-            Submit
-          </Button>
+
+          <div className="flex flex-col gap-2">
+            <label htmlFor="chat-name" className="text-sm font-medium">
+              Chat name
+            </label>
+            <Input
+              id="chat-name"
+              value={chatName}
+              onChange={(e) => setChatName(e.target.value)}
+              placeholder="Enter conversation name"
+              disabled={isSubmitting}
+              required
+              className="bg-zinc-700 border-zinc-600 text-white"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 mt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isSubmitting}
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              type="submit"
+              disabled={isSubmitting || !chatId.trim() || !chatName.trim()}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin mr-2" />
+                  Creating...
+                </>
+              ) : (
+                "Create chat"
+              )}
+            </Button>
+          </div>
         </form>
       </div>
     </div>

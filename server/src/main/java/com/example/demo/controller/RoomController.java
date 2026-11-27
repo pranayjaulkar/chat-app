@@ -13,10 +13,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.UUID;
-
 
 @RestController
 @RequestMapping("/api/rooms")
@@ -24,27 +22,35 @@ public class RoomController {
     private final RoomService roomService;
     private static final Logger logger = LoggerFactory.getLogger(RoomController.class);
 
-
     public RoomController(RoomService roomService) {
         this.roomService = roomService;
     }
 
-    //    get rooms of user
+    // get rooms of user
     @GetMapping
-    public Page<Room> getAllRooms(@AuthenticationPrincipal CustomUserDetails userDetails, @RequestParam Integer page, @RequestParam Integer pageSize) {
+    public Page<Room> getAllRooms(@AuthenticationPrincipal CustomUserDetails userDetails, @RequestParam Integer page,
+            @RequestParam Integer pageSize) {
         Pageable pageable = PageRequest.of(page, pageSize);
         return roomService.getRoomsByUser(userDetails.getUserId(), pageable);
     }
 
-    //    create room
+    // create room
     @PostMapping
-    public RoomResponse createRoom(@RequestBody CreateRoomData room, @AuthenticationPrincipal CustomUserDetails userDetails) {
+    public RoomResponse createRoom(@RequestBody CreateRoomData room,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
         return roomService.createRoom(room, userDetails.getUserId());
     }
 
-    //    update room
+    // update room
     @PatchMapping("/{roomId}")
-    public RoomResponse updateRoom(@RequestBody UpdateRoomData room, @AuthenticationPrincipal CustomUserDetails userDetails, @PathVariable UUID roomId) {
+    public RoomResponse updateRoom(@RequestBody UpdateRoomData room,
+            @AuthenticationPrincipal CustomUserDetails userDetails, @PathVariable UUID roomId) {
         return roomService.updateRoom(room, roomId);
+    }
+
+    @DeleteMapping("/{roomId}")
+    public void deleteRoom(@AuthenticationPrincipal CustomUserDetails userDetails, @PathVariable UUID roomId) {
+        logger.info("============room id",roomId.toString());
+        roomService.deleteRoom(roomId);
     }
 }
