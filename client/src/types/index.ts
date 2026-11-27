@@ -4,7 +4,9 @@ export type ErrorCode =
   | "USER_ALREADY_EXISTS"
   | "USER_VALIDATION_ERRORS"
   | "ROOM_NOT_FOUND"
-  | "ROOM_VALIDATION_ERROR";
+  | "ROOM_VALIDATION_ERROR"
+  | "MESSAGE_VALIDATION_ERROR"
+  | "FORBIDDEN";
 
 export type ErrorResponse = {
   timestamp: string;
@@ -24,3 +26,11 @@ export function isErrorResponse(obj: any): obj is ErrorResponse {
     typeof obj.status === "number"
   );
 }
+
+export type PageResponse<T> = {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  size: number;
+  number: number;
+};

@@ -33,16 +33,11 @@ public class AuthService {
 
     public UserResponse login(HttpServletRequest request, User userData) {
         Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(userData.getUsername(), userData.getPassword()));
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-        HttpSession session = request.getSession(true);
-        session.setAttribute(
-                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
-                SecurityContextHolder.getContext()
-        );
+        createAuthenticatedSession(request, authentication);
         return userRepository.findUserByUsername(userData.getUsername());
     }
 
-    public UserResponse signupUser(User user) {
+    public UserResponse signupUser(HttpServletRequest request, User user) {
         Boolean userExists = userRepository.existsByUsernameOrEmail(user.getUsername(), user.getEmail());
 
         if (!userExists) {
@@ -50,6 +45,7 @@ public class AuthService {
 
             if (!errors.isEmpty()) throw new ApiException("USER_VALIDATION_ERRORS", errors.toString());
 
+            String rawPassword = user.getPassword();
             user.setPassword(passwordEncoder.encode(user.getPassword()));
             user.setUsername(user.getUsername().trim());
             user.setFirstName(user.getFirstName().trim());
@@ -58,6 +54,10 @@ public class AuthService {
             user.setFullName(user.getFirstName() + " " + user.getLastName());
 
             User savedUser = userRepository.save(user);
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(savedUser.getUsername(), rawPassword)
+            );
+            createAuthenticatedSession(request, authentication);
 
             return new UserResponse(savedUser);
         } else {
@@ -74,5 +74,14 @@ public class AuthService {
         if (user.getPassword() == null || user.getPassword().isBlank()) errors.add("'password' is required");
 
         return errors;
+    }
+
+    private void createAuthenticatedSession(HttpServletRequest request, Authentication authentication) {
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+        HttpSession session = request.getSession(true);
+        session.setAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                SecurityContextHolder.getContext()
+        );
     }
 }

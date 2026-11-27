@@ -11,6 +11,7 @@ import com.example.demo.model.RoomType;
 import com.example.demo.model.User;
 import com.example.demo.repository.RoomRepository;
 import com.example.demo.repository.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -39,10 +40,6 @@ public class RoomService {
             return errors;
         }
 
-        if (room instanceof UpdateRoomData && room.getId().isEmpty()) {
-            errors.add("'id' is required");
-        }
-
         if (room.getName() == null || room.getName().isBlank())
             errors.add("'name' is required");
 
@@ -56,13 +53,12 @@ public class RoomService {
         return errors;
     }
 
-    public Page<Room> getRoomsByUser(UUID userId, Pageable pageable) {
+    public Page<RoomResponse> getRoomsByUser(UUID userId, Pageable pageable) {
         if (userId == null)
             throw new ApiException("USER_ID_REQ", HttpStatus.BAD_REQUEST, "User ID is required");
-
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException("USER_NOT_FOUND", "user not found with ID: " + userId));
-        return roomRepository.findRoomsByUser(user, pageable);
+        return roomRepository.findRoomsByUser(user, pageable).map(RoomResponse::new);
     }
 
     public RoomResponse createRoom(CreateRoomData roomData, UUID userId) {
@@ -74,7 +70,8 @@ public class RoomService {
         room.setType(roomData.getType());
         room.setCreatedBy(userId);
         Set<RoomParticipant> participants = new HashSet<>();
-        roomData.getParticipants().add(userId);
+        Set<UUID> participantIds = new HashSet<>(roomData.getParticipants());
+        participantIds.add(userId);
 
         for (UUID participantId : roomData.getParticipants()) {
             User user = userRepository.findById(participantId).orElseThrow(
@@ -138,8 +135,15 @@ public class RoomService {
         return new RoomResponse(updatedRoom);
     }
 
-    public void deleteRoom(UUID roomId) {
-        roomRepository.deleteById(roomId);
+    public void deleteRoom(UUID roomId, UUID userId) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
+
+        if (!room.getCreatedBy().equals(userId)) {
+            throw new ApiException("FORBIDDEN", HttpStatus.FORBIDDEN, "You are not allowed to delete this room");
+        }
+
+        roomRepository.delete(room);
     }
 
 }

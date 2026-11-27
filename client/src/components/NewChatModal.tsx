@@ -1,9 +1,7 @@
-
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { useUserStore } from "@/hooks/useUserStore";
-import { api } from "@/api/axiosInstance";
 import toast from "react-hot-toast";
 import { AxiosError } from "axios";
 import { isErrorResponse } from "@/types/";
@@ -11,6 +9,7 @@ import { GEN_ERROR_MESSAGE } from "@/utils/constants";
 import { useRoomStore } from "@/hooks/useRoomsStore";
 import { isRoom, type Room } from "@/types/room";
 import { X, Loader2 } from "lucide-react";
+import { api } from "@/api/axiosInstance";
 
 interface NewChatModalProps {
   onClose: () => void;

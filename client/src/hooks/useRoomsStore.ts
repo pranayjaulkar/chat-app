@@ -14,9 +14,10 @@ type RoomStore = {
 
 export const useRoomStore = create<RoomStore>((set) => ({
   rooms: [],
+  selectedRoomId: null,
   setRooms: (newValue) => {
     if (typeof newValue === "function") {
-      set((prev) => ({ ...prev, rooms: newValue(prev.rooms || []) }));
+      set((prev) => ({ ...prev, rooms: newValue(prev.rooms) }));
     } else {
       set({ rooms: newValue });
     }

@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
-import com.example.demo.model.Message;
+import com.example.demo.dto.CreateMessageData;
+import com.example.demo.dto.MessageResponse;
 import com.example.demo.service.CustomUserDetails;
 import com.example.demo.service.MessageService;
 import org.springframework.data.domain.Page;
@@ -23,13 +24,22 @@ public class MessageController {
 
     // get message of a room
     @GetMapping
-    public Page<Message> getMessages(@RequestParam Integer page, @RequestParam Integer pageSize, @PathVariable UUID roomId) {
-        Pageable pageable = PageRequest.of(page, pageSize, Sort.by("createdAt").descending());
-        return messageService.getMessages(pageable, roomId);
+    public Page<MessageResponse> getMessages(
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "100") Integer pageSize,
+            @PathVariable UUID roomId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        Pageable pageable = PageRequest.of(page, pageSize, Sort.by("createdAt").ascending());
+        return messageService.getMessages(pageable, roomId, userDetails.getUserId());
     }
 
     @PostMapping
-    public String createMessage(@PathVariable UUID roomId, @RequestBody String message, @AuthenticationPrincipal CustomUserDetails userDetails) {
+    public MessageResponse createMessage(
+            @PathVariable UUID roomId,
+            @RequestBody CreateMessageData message,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
         return messageService.createMessage(message, roomId, userDetails.getUserId());
     }
 }
