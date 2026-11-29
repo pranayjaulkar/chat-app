@@ -5,6 +5,8 @@ export type User = {
   firstName: string;
   lastName: string;
   fullName: string;
+  createdAt: string;
+  updatedAt: string;
 };
 
-export type UserFormData = Omit<User, "id" | "fullName"> & { password: string };
+export type UserFormData = Omit<User, "id" | "fullName" | "createdAt" | "updatedAt"> & { password: string };

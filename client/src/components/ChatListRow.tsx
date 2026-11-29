@@ -1,4 +1,3 @@
-
 import type { Room } from "@/types/room";
 import { User, Users, CheckCheck } from "lucide-react";
 
@@ -9,20 +8,11 @@ interface ChatListRowProps {
   onClick?: () => void;
 }
 
-export default function ChatListRow({
-  chat,
-  currentUserId,
-  isActive = false,
-  onClick,
-}: ChatListRowProps) {
-  const otherParticipant = chat.participants.find(
-    (participant) => participant.id !== currentUserId
-  );
+export default function ChatListRow({ chat, currentUserId, isActive = false, onClick }: ChatListRowProps) {
+  const otherParticipant = chat.participants.find((participant) => participant.id !== currentUserId);
 
   const displayName =
-    chat.type === "GROUP"
-      ? chat.name ?? "Unnamed group"
-      : otherParticipant?.name ?? chat.name ?? "Unknown user";
+    chat.type === "GROUP" ? (chat.name ?? "Unnamed group") : (otherParticipant?.fullName ?? "Unknown user");
 
   // Placeholder metadata.
   const lastMessage = "This is a placeholder message";
@@ -41,22 +31,14 @@ export default function ChatListRow({
     >
       <div className="pr-3 shrink-0">
         <div className="size-11 bg-zinc-600 rounded-full flex items-center justify-center">
-          {chat.type === "GROUP" ? (
-            <Users className="text-white size-6" />
-          ) : (
-            <User className="text-white size-7" />
-          )}
+          {chat.type === "GROUP" ? <Users className="text-white size-6" /> : <User className="text-white size-7" />}
         </div>
       </div>
 
       <div className="flex flex-1 min-w-0 flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-white text-sm font-semibold truncate">
-            {displayName}
-          </h3>
-          <span className="text-[11px] text-zinc-400 shrink-0">
-            {timestamp}
-          </span>
+          <h3 className="text-white text-sm font-semibold truncate">{displayName}</h3>
+          <span className="text-[11px] text-zinc-400 shrink-0">{timestamp}</span>
         </div>
 
         <div className="flex items-center gap-1 min-w-0">

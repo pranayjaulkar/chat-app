@@ -1,10 +1,11 @@
-import type { RoomParticipant } from "./room";
+import type { User } from "./user";
 
 export type Message = {
   id: string;
   content: string;
   createdAt: string;
-  sender: RoomParticipant;
+  sender: User;
+  status?: "sending" | "sent" | "failed";
 };
 
 export function isMessage(obj: any): obj is Message {
@@ -19,3 +20,5 @@ export function isMessage(obj: any): obj is Message {
     typeof obj.sender.id === "string"
   );
 }
+
+export type DisplayMessage = Message & { status: "sending" | "sent" };
