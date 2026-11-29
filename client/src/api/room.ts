@@ -32,5 +32,5 @@ export const updateRoom = async (roomId: string, data: UpdateRoomData): Promise<
 };
 
 export const deleteRoom = async (roomId: string): Promise<void> => {
-  await api.delete(`/room/${roomId}`);
+  await api.delete(`/rooms/${roomId}`);
 };

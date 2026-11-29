@@ -55,7 +55,7 @@ public class RoomService {
 
     public Page<RoomResponse> getRoomsByUser(UUID userId, Pageable pageable) {
         if (userId == null)
-            throw new ApiException("USER_ID_REQ", HttpStatus.BAD_REQUEST, "User ID is required");
+            throw new ApiException("USER_ID_REQ", "User ID is required");
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException("USER_NOT_FOUND", "user not found with ID: " + userId));
         return roomRepository.findRoomsByUser(user, pageable).map(RoomResponse::new);

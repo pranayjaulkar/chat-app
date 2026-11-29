@@ -4,6 +4,7 @@ import { deleteRoom } from "@/api/room";
 import toast from "react-hot-toast";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import axios from "axios";
 
 interface Message {
   id: string;
@@ -165,7 +166,17 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
       onDeleted?.(room.id);
     } catch (error) {
       console.error("Failed to delete room:", error);
-      toast.error("Unable to delete conversation. Please try again.");
+      let message = "Something went wrong. Please try again.";
+      if (axios.isAxiosError(error)) {
+        const response = error.response;
+        message =
+          response?.data?.message ||
+          (response
+            ? "Something went wrong. Please try again."
+            : "Unable to connect to the server. Please check your internet connection.");
+      }
+
+      toast.error(message);
     } finally {
       setIsDeleting(false);
     }
@@ -194,7 +205,9 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
   const otherParticipant = room.participants.find((participant) => participant.id !== currentUserId);
 
   const displayName =
-    room.type === "GROUP" ? (room.name ?? "Unnamed group") : (otherParticipant?.name ?? room.name ?? "Unknown user");
+    room.type === "GROUP"
+      ? (room.name ?? "Unnamed group")
+      : (otherParticipant?.fullName ?? room.name ?? "Unknown user");
 
   return (
     <div className="flex-1 min-w-0 flex flex-col bg-zinc-900">
