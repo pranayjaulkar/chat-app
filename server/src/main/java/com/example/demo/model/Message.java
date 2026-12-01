@@ -2,11 +2,11 @@ package com.example.demo.model;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
@@ -17,7 +17,7 @@ import java.util.UUID;
 @Table(name = "messages")
 @Getter
 @Setter
-@ToString(exclude = {"room", "sender"})
+@ToString(exclude = { "room", "sender" })
 public class Message {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -39,4 +39,12 @@ public class Message {
     @JoinColumn(name = "sender_id", nullable = false)
     @JsonBackReference("user-messages")
     private User sender;
+
+    @NotNull
+    @Column(nullable = false)
+    private Boolean received;
+
+    @NotNull
+    @Column(nullable = false)
+    private Boolean read;
 }

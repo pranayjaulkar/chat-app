@@ -11,7 +11,6 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -25,6 +24,7 @@ import java.util.UUID;
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @NotNull
     @Column(updatable = false, nullable = false)
     private UUID id;
 

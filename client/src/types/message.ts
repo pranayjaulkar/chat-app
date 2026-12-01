@@ -6,6 +6,8 @@ export type Message = {
   createdAt: string;
   sender: User;
   status?: "sending" | "sent" | "failed";
+  read: boolean;
+  received: boolean;
 };
 
 export function isMessage(obj: any): obj is Message {

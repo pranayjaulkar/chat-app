@@ -1,15 +1,8 @@
+import type { User } from "./user";
+
 export type RoomType = "DIRECT" | "GROUP";
 
-export interface RoomParticipant {
-  id: string;
-  username: string;
-  firstName: string;
-  lastName: string;
-  fullName: string;
-  email: string;
-  createdAt: string;
-  updatedAt: string;
-}
+export type RoomParticipant = User;
 
 export interface Room {
   id: string;

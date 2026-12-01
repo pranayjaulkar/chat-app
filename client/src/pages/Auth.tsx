@@ -40,10 +40,8 @@ export default function Auth() {
         newErrors.email = "Invalid email format";
       }
 
-      if (!formData.firstName.trim())
-        newErrors.firstName = "First name is required";
-      if (!formData.lastName.trim())
-        newErrors.lastName = "Last name is required";
+      if (!formData.firstName.trim()) newErrors.firstName = "First name is required";
+      if (!formData.lastName.trim()) newErrors.lastName = "Last name is required";
     }
 
     setErrors(newErrors);
@@ -64,13 +62,11 @@ export default function Auth() {
           })
         : signupUser(formData));
 
-      setUser(res.data);
+      setUser(res);
       setMessage("Success 🎉 Redirecting...");
       setTimeout(() => navigate("/"), 1000);
     } catch (err) {
-      setMessage(
-        "❌ " + (err instanceof Error ? err.message : "Something went wrong")
-      );
+      setMessage("❌ " + (err instanceof Error ? err.message : "Something went wrong"));
       handleError(err as Error);
     } finally {
       setLoading(false);
@@ -80,9 +76,7 @@ export default function Auth() {
   return (
     <div className="w-screen h-screen flex items-center text-sm justify-center bg-gray-50">
       <div className="w-md p-4 border rounded-lg shadow-md bg-white min-w-[350px]">
-        <h1 className="text-2xl font-medium text-center">
-          {isLogin ? "Login" : "Sign Up"}
-        </h1>
+        <h1 className="text-2xl font-medium text-center">{isLogin ? "Login" : "Sign Up"}</h1>
 
         <div className="flex flex-col space-y-4 mt-6 w-full">
           {!isLogin && (
@@ -96,9 +90,7 @@ export default function Auth() {
                   value={formData.firstName}
                   onChange={handleChange}
                 />
-                {errors.firstName && (
-                  <p className="text-red-500 text-xs">{errors.firstName}</p>
-                )}
+                {errors.firstName && <p className="text-red-500 text-xs">{errors.firstName}</p>}
               </div>
 
               <div className="flex flex-col space-y-0.5">
@@ -110,9 +102,7 @@ export default function Auth() {
                   value={formData.lastName}
                   onChange={handleChange}
                 />
-                {errors.lastName && (
-                  <p className="text-red-500 text-xs">{errors.lastName}</p>
-                )}
+                {errors.lastName && <p className="text-red-500 text-xs">{errors.lastName}</p>}
               </div>
 
               <div className="flex flex-col space-y-0.5">
@@ -125,9 +115,7 @@ export default function Auth() {
                   value={formData.email}
                   onChange={handleChange}
                 />
-                {errors.email && (
-                  <p className="text-red-500 text-xs">{errors.email}</p>
-                )}
+                {errors.email && <p className="text-red-500 text-xs">{errors.email}</p>}
               </div>
             </>
           )}
@@ -141,9 +129,7 @@ export default function Auth() {
               value={formData.username}
               onChange={handleChange}
             />
-            {errors.username && (
-              <p className="text-red-500 text-xs">{errors.username}</p>
-            )}
+            {errors.username && <p className="text-red-500 text-xs">{errors.username}</p>}
           </div>
 
           <div className="flex flex-col space-y-0.5">
@@ -156,18 +142,12 @@ export default function Auth() {
               value={formData.password}
               onChange={handleChange}
             />
-            {errors.password && (
-              <p className="text-red-500 text-xs">{errors.password}</p>
-            )}
+            {errors.password && <p className="text-red-500 text-xs">{errors.password}</p>}
           </div>
         </div>
 
         {message && (
-          <p
-            className={`mt-4 text-center text-sm ${
-              message.startsWith("❌") ? "text-red-600" : "text-green-600"
-            }`}
-          >
+          <p className={`mt-4 text-center text-sm ${message.startsWith("❌") ? "text-red-600" : "text-green-600"}`}>
             {message}
           </p>
         )}

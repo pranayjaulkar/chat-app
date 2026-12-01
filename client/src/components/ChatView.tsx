@@ -121,6 +121,8 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
       sender: user as User,
       status: "sending",
       createdAt: new Date().toISOString(),
+      read: false,
+      received: false,
     };
 
     setMessage("");

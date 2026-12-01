@@ -33,7 +33,7 @@ export default function Home() {
       const displayName =
         room.type === "GROUP"
           ? (room.name ?? "Unnamed group")
-          : (otherParticipant?.name ?? room.name ?? "Unknown user");
+          : (otherParticipant?.fullName ?? room.name ?? "Unknown user");
 
       return displayName.toLowerCase().includes(normalizedSearch);
     });

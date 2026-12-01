@@ -5,6 +5,7 @@ import com.example.demo.dto.MessageResponse;
 import com.example.demo.exception.ApiException;
 import com.example.demo.model.Message;
 import com.example.demo.model.Room;
+import com.example.demo.model.RoomParticipant;
 import com.example.demo.model.User;
 import com.example.demo.repository.MessageRepository;
 import com.example.demo.repository.RoomRepository;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -25,9 +27,9 @@ public class MessageService {
     private final SimpMessagingTemplate messagingTemplate;
 
     public MessageService(MessageRepository messageRepository,
-                          RoomRepository roomRepository,
-                          UserRepository userRepository,
-                          SimpMessagingTemplate messagingTemplate) {
+            RoomRepository roomRepository,
+            UserRepository userRepository,
+            SimpMessagingTemplate messagingTemplate) {
         this.messageRepository = messageRepository;
         this.roomRepository = roomRepository;
         this.userRepository = userRepository;
@@ -69,7 +71,20 @@ public class MessageService {
         message.setSender(sender);
 
         MessageResponse response = new MessageResponse(messageRepository.save(message));
+
         messagingTemplate.convertAndSend("/topic/rooms/" + roomId + "/messages", response);
+
+        for (RoomParticipant participant : room.getParticipants()) {
+            User recipient = participant.getUser();
+
+            String recipientId = Objects.requireNonNull(recipient.getId().toString());
+
+            messagingTemplate.convertAndSendToUser(
+                    recipientId,
+                    "/chat-events",
+                    response);
+        }
+
         return response;
     }
 }
