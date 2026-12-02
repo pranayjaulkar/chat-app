@@ -1,4 +1,5 @@
 import { getRooms } from "@/api/room";
+import type { Message } from "@/types/message";
 import type { Room } from "@/types/room";
 import { create } from "zustand";
 
@@ -10,6 +11,7 @@ type RoomStore = {
 
   fetchRooms: (page?: number, pageSize?: number) => Promise<void>;
   addRoom: (room: Room) => void;
+  addMessage: (message: Message) => void;
 };
 
 export const useRoomStore = create<RoomStore>((set) => ({
@@ -48,4 +50,10 @@ export const useRoomStore = create<RoomStore>((set) => ({
     set((state) => ({
       rooms: [room, ...state.rooms],
     })),
+
+  addMessage: (message) => {
+    set((state) => ({
+      rooms: state.rooms.map((r) => (r.id === message.roomId ? { ...r, messages: [...r.messages, message] } : r)),
+    }));
+  },
 }));

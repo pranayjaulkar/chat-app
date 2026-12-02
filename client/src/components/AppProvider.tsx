@@ -7,6 +7,9 @@ import { AxiosError } from "axios";
 import { useEffect, useState } from "react";
 import Spinner from "./Spinner";
 import { useNavigate } from "react-router";
+import type { StompSubscription } from "@stomp/stompjs";
+import type { Message } from "@/types/message";
+import { useRoomStore } from "@/hooks/useRoomsStore";
 
 type Props = {
   children: React.ReactNode;
@@ -17,6 +20,8 @@ export default function AppProvider({ children }: Props) {
   const user = useUserStore((state) => state.user);
   const setUser = useUserStore((state) => state.setUser);
   const setSocketClient = useSocketStore((state) => state.setClient);
+  const socketClient = useSocketStore((state) => state.client);
+  const addMessage = useRoomStore((state) => state.addMessage);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -31,10 +36,7 @@ export default function AppProvider({ children }: Props) {
           if (error?.response?.data?.errorCode === "USER_ALREADY_EXISTS") {
             //
           }
-          if (
-            error?.response?.status &&
-            [404, 403, 401].includes(error?.response?.status)
-          ) {
+          if (error?.response?.status && [404, 403, 401].includes(error?.response?.status)) {
             console.log("navigating to login page");
             navigate("/auth?login=true");
           }
@@ -64,6 +66,28 @@ export default function AppProvider({ children }: Props) {
       setSocketClient(null);
     };
   }, [user?.id, setSocketClient]);
+
+  useEffect(() => {
+    // Subscriber to user chat events topic
+    let subscription: StompSubscription | undefined;
+    if (socketClient?.connected) {
+      subscription = socketClient.subscribe(`/user/chat-events`, (frame) => {
+        try {
+          const receivedMessage: Message = JSON.parse(frame.body);
+
+          if (receivedMessage.id && receivedMessage.content !== undefined) {
+            addMessage(receivedMessage);
+          }
+        } catch (error) {
+          console.error("Invalid WebSocket message:", error);
+        }
+      });
+    }
+
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, [socketClient]);
 
   if (loading) return <Spinner />;
   return <>{children}</>;

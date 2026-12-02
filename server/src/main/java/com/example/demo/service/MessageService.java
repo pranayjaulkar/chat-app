@@ -72,15 +72,12 @@ public class MessageService {
 
         MessageResponse response = new MessageResponse(messageRepository.save(message));
 
-        messagingTemplate.convertAndSend("/topic/rooms/" + roomId + "/messages", response);
-
+        // Broadcast this message to each participant's user level topic
         for (RoomParticipant participant : room.getParticipants()) {
             User recipient = participant.getUser();
 
-            String recipientId = Objects.requireNonNull(recipient.getId().toString());
-
             messagingTemplate.convertAndSendToUser(
-                    recipientId,
+                    Objects.requireNonNull(recipient.getId().toString()),
                     "/chat-events",
                     response);
         }

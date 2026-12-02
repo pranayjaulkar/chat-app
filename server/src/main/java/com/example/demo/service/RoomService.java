@@ -9,14 +9,14 @@ import com.example.demo.model.Room;
 import com.example.demo.model.RoomParticipant;
 import com.example.demo.model.RoomType;
 import com.example.demo.model.User;
+import com.example.demo.repository.RoomParticipantRepository;
 import com.example.demo.repository.RoomRepository;
 import com.example.demo.repository.UserRepository;
 import org.springframework.http.HttpStatus;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+// import org.slf4j.Logger;
+// import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -24,12 +24,16 @@ import java.util.*;
 @Service
 public class RoomService {
     private final RoomRepository roomRepository;
+    private final RoomParticipantRepository roomParticipantRepository;
     private final UserRepository userRepository;
-    private static final Logger logger = LoggerFactory.getLogger(RoomService.class);
+    // private static final Logger logger =
+    // LoggerFactory.getLogger(RoomService.class);
 
-    public RoomService(RoomRepository roomRepository, UserRepository userRepository) {
+    public RoomService(RoomRepository roomRepository, UserRepository userRepository,
+            RoomParticipantRepository roomParticipantRepository) {
         this.roomRepository = roomRepository;
         this.userRepository = userRepository;
+        this.roomParticipantRepository = roomParticipantRepository;
     }
 
     public List<String> validateRoom(RoomData room) {
@@ -44,7 +48,8 @@ public class RoomService {
             errors.add("'name' is required");
 
         if (room.getType() == null
-                || !EnumSet.allOf(RoomType.class).stream().map(Enum::name).toList().contains(room.getType().name()))
+                || !EnumSet.allOf(RoomType.class).stream().map(type -> type.name()).toList()
+                        .contains(room.getType().name()))
             errors.add("'type' is required");
 
         if (room.getParticipants() == null || room.getParticipants().isEmpty())
@@ -74,7 +79,7 @@ public class RoomService {
         participantIds.add(userId);
 
         for (UUID participantId : roomData.getParticipants()) {
-            User user = userRepository.findById(participantId).orElseThrow(
+            User user = userRepository.findById(Objects.requireNonNull(participantId)).orElseThrow(
                     () -> new ApiException("USER_NOT_FOUND", "user not found with ID: " + userId.toString()));
             RoomParticipant participant = new RoomParticipant();
             participant.setUser(user);
@@ -93,7 +98,7 @@ public class RoomService {
         if (!errors.isEmpty())
             throw new ApiException("ROOM_VALIDATION_ERROR", errors.toString());
 
-        Room room = roomRepository.findById(roomId)
+        Room room = roomRepository.findById(Objects.requireNonNull(roomId))
                 .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
 
         room.setName(roomData.getName());
@@ -135,15 +140,46 @@ public class RoomService {
         return new RoomResponse(updatedRoom);
     }
 
+    // Mark the room as deleted for the requested user
     public void deleteRoom(UUID roomId, UUID userId) {
-        Room room = roomRepository.findById(roomId)
+        Room room = roomRepository.findById(Objects.requireNonNull(roomId))
                 .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
 
         if (!room.getCreatedBy().equals(userId)) {
             throw new ApiException("FORBIDDEN", HttpStatus.FORBIDDEN, "You are not allowed to delete this room");
         }
 
-        roomRepository.delete(room);
+        Boolean isAllDeleted = room.getParticipants().stream().filter(p -> !p.getUser().getId().equals(userId))
+                .allMatch(p -> p.getIsDeleted());
+
+        if (isAllDeleted) {
+            roomRepository.deleteById(roomId);
+        } else {
+            RoomParticipant userParticipant = room.getParticipants().stream()
+                    .filter(p -> p.getUser().getId().equals(userId)).findFirst()
+                    .orElseThrow(() -> new ApiException("ROOM_NOT_A_MEMBER", HttpStatus.UNAUTHORIZED,
+                            "You are not a member of this room"));
+
+            userParticipant.setIsDeleted(true);
+            roomParticipantRepository.save(userParticipant);
+        }
     }
 
+    // Mark the room as archived for the requested user
+    public void archiveRoom(UUID roomId, UUID userId) {
+        Room room = roomRepository.findById(Objects.requireNonNull(roomId))
+                .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
+
+        if (!room.getCreatedBy().equals(userId)) {
+            throw new ApiException("FORBIDDEN", HttpStatus.FORBIDDEN, "You are not allowed to delete this room");
+        }
+
+        RoomParticipant userParticipant = room.getParticipants().stream()
+                .filter(p -> p.getUser().getId().equals(userId)).findFirst()
+                .orElseThrow(() -> new ApiException("USER_NOT_A_MEMBER", HttpStatus.UNAUTHORIZED,
+                        "You are not a member of this room"));
+
+        userParticipant.setIsArchived(true);
+        roomParticipantRepository.save(userParticipant);
+    }
 }

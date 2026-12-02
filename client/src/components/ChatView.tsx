@@ -10,6 +10,7 @@ import type { Message } from "@/types/message";
 import type { PageResponse } from "@/types";
 import { useUserStore } from "@/hooks/useUserStore";
 import type { User } from "@/types/user";
+import axios from "axios";
 
 interface ChatViewProps {
   room: Room | null;
@@ -33,17 +34,6 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Add a message only if it does not already exist.
-  const addMessage = (newMessage: Message) => {
-    setMessages((prev) => {
-      if (prev.some((msg) => msg.id === newMessage.id)) {
-        return prev;
-      }
-
-      return [...prev, newMessage].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-    });
-  };
-
   // Fetch messages and subscribe to real-time updates.
   useEffect(() => {
     if (!room) {
@@ -52,7 +42,6 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
     }
 
     let cancelled = false;
-    let subscription: { unsubscribe: () => void } | undefined;
 
     const fetchRoomMessages = async () => {
       setMessages([]);
@@ -79,24 +68,8 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
 
     fetchRoomMessages();
 
-    // Subscribe to messages for this room.
-    if (client?.connected) {
-      subscription = client.subscribe(`/topic/rooms/${room.id}/messages`, (frame) => {
-        try {
-          const receivedMessage: Message = JSON.parse(frame.body);
-
-          if (receivedMessage.id && receivedMessage.content !== undefined) {
-            addMessage(receivedMessage);
-          }
-        } catch (error) {
-          console.error("Invalid WebSocket message:", error);
-        }
-      });
-    }
-
     return () => {
       cancelled = true;
-      subscription?.unsubscribe();
     };
   }, [room?.id, client]);
 
@@ -123,6 +96,7 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
       createdAt: new Date().toISOString(),
       read: false,
       received: false,
+      roomId: room.id,
     };
 
     setMessage("");
@@ -181,6 +155,11 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
       onDeleted?.(room.id);
     } catch (error) {
       console.error("Failed to delete room:", error);
+      let errMessage = "Something went wrong! Please try again.";
+      if (axios.isAxiosError(error) && error.response?.data?.message?.length) {
+        errMessage = error.response.data.message;
+      }
+      toast.error(errMessage);
     } finally {
       setIsDeleting(false);
     }

@@ -8,6 +8,7 @@ export type Message = {
   status?: "sending" | "sent" | "failed";
   read: boolean;
   received: boolean;
+  roomId: string;
 };
 
 export function isMessage(obj: any): obj is Message {
