@@ -14,8 +14,7 @@ export default function ChatListRow({ chat, currentUserId, isActive = false, onC
   const displayName =
     chat.type === "GROUP" ? (chat.name ?? "Unnamed group") : (otherParticipant?.fullName ?? "Unknown user");
 
-  // Placeholder metadata.
-  const lastMessage = "This is a placeholder message";
+  const lastMessage = chat.messages[chat.messages.length - 1]?.content ?? "";
   const timestamp = new Date(chat.updatedAt).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
@@ -41,9 +40,17 @@ export default function ChatListRow({ chat, currentUserId, isActive = false, onC
           <span className="text-[11px] text-zinc-400 shrink-0">{timestamp}</span>
         </div>
 
-        <div className="flex items-center gap-1 min-w-0">
-          <CheckCheck className="size-3.5 text-zinc-400 shrink-0" />
-          <p className="text-zinc-400 text-xs truncate">{lastMessage}</p>
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1 min-w-0">
+            <CheckCheck className="size-3.5 text-zinc-400 shrink-0" />
+            <p className={`text-xs truncate ${chat.unreadCount > 0 ? "text-white" : "text-zinc-400"}`}>{lastMessage}</p>
+          </div>
+
+          {chat.unreadCount > 0 && (
+            <span className="min-w-5 h-5 px-1.5 rounded-full bg-blue-600 text-white text-[11px] font-medium flex items-center justify-center shrink-0">
+              {chat.unreadCount}
+            </span>
+          )}
         </div>
       </div>
     </button>

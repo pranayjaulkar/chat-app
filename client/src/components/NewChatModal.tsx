@@ -83,7 +83,7 @@ export default function NewChatModal({ onClose, onCreated }: NewChatModalProps) 
 
       setRooms((prev) => {
         if (prev.some((room) => room.id === newRoom.id)) return prev;
-        return [...prev, newRoom];
+        return [...prev, { ...newRoom, messages: [], unreadCount: 0 }];
       });
 
       toast.success(

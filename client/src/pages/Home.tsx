@@ -9,13 +9,14 @@ import { useUserStore } from "@/hooks/useUserStore";
 
 export default function Home() {
   const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [copied, setCopied] = useState(false);
 
   const user = useUserStore((state) => state.user);
   const rooms = useRoomStore((state) => state.rooms);
   const setRooms = useRoomStore((state) => state.setRooms);
+  const selectedRoomId = useRoomStore((state) => state.selectedRoomId);
+  const setSelectedRoomId = useRoomStore((state) => state.setSelectedRoomId);
   const loading = useRoomStore((state) => state.loading);
   const error = useRoomStore((state) => state.error);
   const fetchRooms = useRoomStore((state) => state.fetchRooms);

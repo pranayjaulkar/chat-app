@@ -11,6 +11,7 @@ import type { PageResponse } from "@/types";
 import { useUserStore } from "@/hooks/useUserStore";
 import type { User } from "@/types/user";
 import axios from "axios";
+import { useRoomStore } from "@/hooks/useRoomsStore";
 
 interface ChatViewProps {
   room: Room | null;
@@ -20,7 +21,6 @@ interface ChatViewProps {
 }
 
 export default function ChatView({ room, currentUserId, onBack, onDeleted }: ChatViewProps) {
-  const [messages, setMessages] = useState<Message[]>([]);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -30,30 +30,31 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
 
   const client = useSocketStore((state) => state.client);
   const user = useUserStore((state) => state.user);
+  const setRoomMessages = useRoomStore((state) => state.setRoomMessages);
+  const updateRoomMessages = useRoomStore((state) => state.updateRoomMessages);
+
+  const messages = room?.messages ?? [];
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Fetch messages and subscribe to real-time updates.
   useEffect(() => {
-    if (!room) {
-      setMessages([]);
-      return;
-    }
+    if (!room) return;
 
+    const roomId = room.id;
     let cancelled = false;
 
     const fetchRoomMessages = async () => {
-      setMessages([]);
       setIsLoading(true);
       setLoadError(false);
 
       try {
-        const response: PageResponse<Message> = await getMessages(room.id, 0, 100);
+        const response: PageResponse<Message> = await getMessages(roomId, 0, 100);
 
         if (cancelled) return;
 
-        setMessages(response.content);
+        setRoomMessages(roomId, response.content);
       } catch (error) {
         if (!cancelled) {
           setLoadError(true);
@@ -100,7 +101,7 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
     };
 
     setMessage("");
-    setMessages((prev) => [...prev, optimisticMessage]);
+    updateRoomMessages(room.id, (prev) => [...prev, optimisticMessage]);
     setIsSending(true);
 
     try {
@@ -110,7 +111,7 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
 
       const savedMessage = response;
 
-      setMessages((prev) => {
+      updateRoomMessages(room.id, (prev) => {
         // Remove the optimistic message.
         const withoutTemporary = prev.filter((msg) => msg.id !== temporaryId);
 
@@ -126,7 +127,9 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
     } catch (error) {
       console.error("Failed to send message:", error);
 
-      setMessages((prev) => prev.map((msg) => (msg.id === temporaryId ? { ...msg, status: "failed" } : msg)));
+      updateRoomMessages(room.id, (prev) =>
+        prev.map((msg) => (msg.id === temporaryId ? { ...msg, status: "failed" } : msg)),
+      );
 
       setMessage(content);
     } finally {
@@ -269,7 +272,7 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
                 setIsLoading(true);
                 getMessages(room.id, 0, 100)
                   .then((response: PageResponse<Message>) => {
-                    setMessages(response.content);
+                    setRoomMessages(room.id, response.content);
                   })
                   .catch(() => setLoadError(true))
                   .finally(() => setIsLoading(false));

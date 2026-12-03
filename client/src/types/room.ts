@@ -1,3 +1,4 @@
+import type { Message } from "./message";
 import type { User } from "./user";
 
 export type RoomType = "DIRECT" | "GROUP";
@@ -12,6 +13,8 @@ export interface Room {
   createdBy: string;
   updatedAt: string;
   participants: RoomParticipant[];
+  messages: Message[];
+  unreadCount: number;
 }
 
 export function isRoom(obj: any): obj is Room {
@@ -51,7 +54,7 @@ export interface UpdateRoomData {
 }
 
 export interface PaginatedRooms {
-  content: Room[];
+  content: Omit<Room, "messages" | "unreadCount">[];
   totalElements: number;
   totalPages: number;
   number: number;

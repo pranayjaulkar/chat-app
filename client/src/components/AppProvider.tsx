@@ -68,10 +68,12 @@ export default function AppProvider({ children }: Props) {
   }, [user?.id, setSocketClient]);
 
   useEffect(() => {
-    // Subscriber to user chat events topic
+    if (!socketClient) return;
+
     let subscription: StompSubscription | undefined;
-    if (socketClient?.connected) {
-      subscription = socketClient.subscribe(`/user/chat-events`, (frame) => {
+
+    const subscribe = () => {
+      subscription = socketClient.subscribe("/user/chat-events", (frame) => {
         try {
           const receivedMessage: Message = JSON.parse(frame.body);
 
@@ -82,12 +84,15 @@ export default function AppProvider({ children }: Props) {
           console.error("Invalid WebSocket message:", error);
         }
       });
-    }
+    };
+
+    if (socketClient.connected) subscribe();
+    socketClient.onConnect = subscribe;
 
     return () => {
       subscription?.unsubscribe();
     };
-  }, [socketClient]);
+  }, [socketClient, addMessage]);
 
   if (loading) return <Spinner />;
   return <>{children}</>;
