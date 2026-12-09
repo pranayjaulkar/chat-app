@@ -6,12 +6,13 @@ import { useSocketStore } from "@/hooks/useSocketStore";
 import { getMessages, createMessage } from "@/api/message";
 import { deleteRoom } from "@/api/room";
 import toast from "react-hot-toast";
-import type { Message } from "@/types/message";
+import { MessageStatus, type Message } from "@/types/message";
 import type { PageResponse } from "@/types";
 import { useUserStore } from "@/hooks/useUserStore";
 import type { User } from "@/types/user";
 import axios from "axios";
 import { useRoomStore } from "@/hooks/useRoomsStore";
+import { messageSort } from "@/lib/utils";
 
 interface ChatViewProps {
   room: Room | null;
@@ -93,7 +94,7 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
       id: temporaryId,
       content,
       sender: user as User,
-      status: "sending",
+      status: MessageStatus.SENDING,
       createdAt: new Date().toISOString(),
       read: false,
       received: false,
@@ -120,15 +121,13 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
           return withoutTemporary;
         }
 
-        return [...withoutTemporary, savedMessage].sort(
-          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-        );
+        return [...withoutTemporary, savedMessage].sort(messageSort);
       });
     } catch (error) {
       console.error("Failed to send message:", error);
 
       updateRoomMessages(room.id, (prev) =>
-        prev.map((msg) => (msg.id === temporaryId ? { ...msg, status: "failed" } : msg)),
+        prev.map((msg) => (msg.id === temporaryId ? { ...msg, status: MessageStatus.FAILED } : msg)),
       );
 
       setMessage(content);
@@ -304,7 +303,7 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
                   <div
                     className={`rounded-xl px-4 py-2.5 ${
                       isMine ? "bg-blue-600 text-white rounded-br-sm" : "bg-zinc-800 text-white rounded-bl-sm"
-                    }`}
+                    } ${msg.status === MessageStatus.FAILED ? "bg-red-500" : ""}`}
                   >
                     <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
 
@@ -312,8 +311,12 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
                       <span className="text-[10px] opacity-60">{formatTime(new Date(msg.createdAt))}</span>
 
                       {isMine && (
-                        <span className="text-[10px] opacity-70">
-                          {msg.status === "sending" ? "Sending..." : msg.status === "failed" ? "Failed" : "Sent"}
+                        <span className={"text-[10px] opacity-70"}>
+                          {msg.status === MessageStatus.SENDING
+                            ? "Sending..."
+                            : msg.status === MessageStatus.FAILED
+                              ? MessageStatus.FAILED
+                              : "Sent"}
                         </span>
                       )}
                     </div>

@@ -10,9 +10,10 @@ interface ChatListRowProps {
 
 export default function ChatListRow({ chat, currentUserId, isActive = false, onClick }: ChatListRowProps) {
   const otherParticipant = chat.participants.find((participant) => participant.id !== currentUserId);
-
   const displayName =
     chat.type === "GROUP" ? (chat.name ?? "Unnamed group") : (otherParticipant?.fullName ?? "Unknown user");
+
+     
 
   const lastMessage = chat.messages[chat.messages.length - 1]?.content ?? "";
   const timestamp = new Date(chat.updatedAt).toLocaleTimeString([], {

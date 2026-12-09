@@ -1,5 +1,6 @@
 import { getRooms } from "@/api/room";
 import { useUserStore } from "@/hooks/useUserStore";
+import { messageSort } from "@/lib/utils";
 import type { Message } from "@/types/message";
 import type { Room } from "@/types/room";
 import { create } from "zustand";
@@ -20,7 +21,7 @@ type RoomStore = {
 };
 
 const sortByDate = (messages: Message[]) =>
-  [...messages].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  [...messages].sort(messageSort);
 
 export const useRoomStore = create<RoomStore>((set) => ({
   rooms: [],

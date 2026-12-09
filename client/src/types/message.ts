@@ -1,11 +1,19 @@
 import type { User } from "./user";
 
+export const MessageStatus = {
+  SENDING: "sending",
+  SENT: "sent",
+  FAILED: "failed",
+} as const;
+
+export type MessageStatus = (typeof MessageStatus)[keyof typeof MessageStatus];
+
 export type Message = {
   id: string;
   content: string;
   createdAt: string;
   sender: User;
-  status?: "sending" | "sent" | "failed";
+  status?: MessageStatus;
   read: boolean;
   received: boolean;
   roomId: string;
