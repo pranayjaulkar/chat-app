@@ -2,7 +2,6 @@ package com.example.demo.model;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -39,12 +38,4 @@ public class Message {
     @JoinColumn(name = "sender_id", nullable = false)
     @JsonBackReference("user-messages")
     private User sender;
-
-    @NotNull
-    @Column(nullable = false)
-    private Boolean received;
-
-    @NotNull
-    @Column(nullable = false)
-    private Boolean read;
 }

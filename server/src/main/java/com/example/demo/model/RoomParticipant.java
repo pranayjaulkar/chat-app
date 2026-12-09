@@ -2,11 +2,17 @@ package com.example.demo.model;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+
+import org.hibernate.annotations.ColumnDefault;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -31,9 +37,34 @@ public class RoomParticipant {
     @JsonBackReference("user-participants")
     private User user;
 
+    @NotNull
     @Column(nullable = false)
-    private Boolean isDeleted;
+    @ColumnDefault("false")
+    private Boolean isDeleted = false;
 
+    @NotNull
     @Column(nullable = false)
-    private Boolean isArchived;
+    @ColumnDefault("false")
+    private Boolean isArchived = false;
+
+    @NotNull
+    @Column(nullable = false)
+    @ColumnDefault("CURRENT_TIMESTAMP")
+    private Instant lastMessageReceivedAt;
+
+    @CreatedDate
+    @NotNull
+    @Column(nullable = false)
+    private Instant createdAt;
+
+    @LastModifiedDate
+    @Column(nullable = false)
+    private Instant updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.lastMessageReceivedAt == null) {
+            this.lastMessageReceivedAt = Instant.now();
+        }
+    }
 }

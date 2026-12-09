@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.dto.ChatEventData;
 import com.example.demo.dto.CreateMessageData;
 import com.example.demo.dto.MessageResponse;
 import com.example.demo.exception.ApiException;
@@ -37,7 +38,7 @@ public class MessageService {
     }
 
     public Page<MessageResponse> getMessages(Pageable pageable, UUID roomId, UUID userId) {
-        Room room = roomRepository.findById(roomId)
+        Room room = roomRepository.findById(Objects.requireNonNull(roomId))
                 .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
 
         boolean isParticipant = room.getParticipants().stream()
@@ -54,9 +55,9 @@ public class MessageService {
             throw new ApiException("MESSAGE_VALIDATION_ERROR", "Message content is required");
         }
 
-        Room room = roomRepository.findById(roomId)
+        Room room = roomRepository.findById(Objects.requireNonNull(roomId))
                 .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
-        User sender = userRepository.findById(userId)
+        User sender = userRepository.findById(Objects.requireNonNull(userId))
                 .orElseThrow(() -> new ApiException("USER_NOT_FOUND", "User not found with ID: " + userId));
 
         boolean isParticipant = room.getParticipants().stream()
@@ -76,10 +77,21 @@ public class MessageService {
         for (RoomParticipant participant : room.getParticipants()) {
             User recipient = participant.getUser();
 
+            Integer unreadCount = Objects.isNull(participant.getLastMessageReceivedAt())
+                    ? messageRepository.countByRoomIdAndSenderIdNot(room.getId(), sender.getId())
+                    : messageRepository.countUnreadMessages(room.getId(), sender.getId(),
+                            participant.getLastMessageReceivedAt());
+
+            ChatEventData chatEvent = new ChatEventData();
+            chatEvent.setEvent("message-received");
+            chatEvent.setMessage(response);
+            chatEvent.setUnreadCount(unreadCount);
+            chatEvent.setRoomId(room.getId());
+
             messagingTemplate.convertAndSendToUser(
                     Objects.requireNonNull(recipient.getId().toString()),
                     "/chat-events",
-                    response);
+                    chatEvent);
         }
 
         return response;
