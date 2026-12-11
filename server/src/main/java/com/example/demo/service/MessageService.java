@@ -82,11 +82,17 @@ public class MessageService {
                     : messageRepository.countUnreadMessages(room.getId(), sender.getId(),
                             participant.getLastMessageReceivedAt());
 
+            
             ChatEventData chatEvent = new ChatEventData();
             chatEvent.setEvent("message-received");
             chatEvent.setMessage(response);
             chatEvent.setUnreadCount(unreadCount);
             chatEvent.setRoomId(room.getId());
+
+            if(participant.getIsDeleted() == true){
+                participant.setIsDeleted(false);
+                chatEvent.setIsDeleted(false);
+            }
 
             messagingTemplate.convertAndSendToUser(
                     Objects.requireNonNull(recipient.getUsername()),
