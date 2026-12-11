@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import Spinner from "./Spinner";
 import { useNavigate } from "react-router";
 import type { StompSubscription } from "@stomp/stompjs";
-import type { Message } from "@/types/message";
+import type { ChatEvent } from "@/types/ChatEvent";
 import { useRoomStore } from "@/hooks/useRoomsStore";
 
 type Props = {
@@ -73,11 +73,12 @@ export default function AppProvider({ children }: Props) {
     let subscription: StompSubscription | undefined;
 
     const subscribe = () => {
-      subscription = socketClient.subscribe("/user/chat-events", (frame) => {
+      subscription = socketClient.subscribe("/user/topic/chat-events", (frame) => {
         try {
-          const receivedMessage: Message = JSON.parse(frame.body);
+          const chatEvent: ChatEvent = JSON.parse(frame.body);
+          const receivedMessage = chatEvent.message;
 
-          if (receivedMessage.id && receivedMessage.content !== undefined) {
+          if (receivedMessage?.id && receivedMessage.content !== undefined) {
             addMessage(receivedMessage);
           }
         } catch (error) {

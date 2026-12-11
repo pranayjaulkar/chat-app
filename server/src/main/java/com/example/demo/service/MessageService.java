@@ -89,8 +89,8 @@ public class MessageService {
             chatEvent.setRoomId(room.getId());
 
             messagingTemplate.convertAndSendToUser(
-                    Objects.requireNonNull(recipient.getId().toString()),
-                    "/chat-events",
+                    Objects.requireNonNull(recipient.getUsername()),
+                    "/topic/chat-events",
                     chatEvent);
         }
 

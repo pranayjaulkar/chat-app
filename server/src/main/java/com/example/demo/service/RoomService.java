@@ -84,6 +84,8 @@ public class RoomService {
             RoomParticipant participant = new RoomParticipant();
             participant.setUser(user);
             participant.setRoom(room);
+            participant.setIsArchived(false);
+            participant.setIsDeleted(false);
             participants.add(participant);
         }
 
