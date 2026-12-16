@@ -173,7 +173,7 @@ public class RoomService {
                 .orElseThrow(() -> new ApiException("ROOM_NOT_FOUND", "Room not found with ID: " + roomId));
 
         if (!room.getCreatedBy().equals(userId)) {
-            throw new ApiException("FORBIDDEN", HttpStatus.FORBIDDEN, "You are not allowed to delete this room");
+            throw new ApiException("FORBIDDEN", HttpStatus.FORBIDDEN, "You are not allowed to archive this room");
         }
 
         RoomParticipant userParticipant = room.getParticipants().stream()
