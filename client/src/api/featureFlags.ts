@@ -1,0 +1,15 @@
+export const flags = {
+  userLookup: false,
+  directChat: false,
+  roomDelete: false,
+  readReceipts: false,
+  groupChats: false,
+  alias: false,
+  searchRooms: false,
+  searchMessages: false,
+  avatarUpload: false,
+  attachments: false,
+  presence: false,
+  messageEdit: false,
+  messagePagination: false,
+};

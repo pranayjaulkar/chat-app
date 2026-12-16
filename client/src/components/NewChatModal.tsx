@@ -3,10 +3,14 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { useUserStore } from "@/hooks/useUserStore";
 import { useRoomStore } from "@/hooks/useRoomsStore";
-import { isRoom, type Room, type RoomType } from "@/types/room";
+import { isRoom, type Room } from "@/types/room";
 import { X, Loader2 } from "lucide-react";
-import { createRoom } from "@/api/room";
+import { createDirectRoom } from "@/api/room";
+import { getUserById } from "@/api/user";
+import { flags } from "@/api/featureFlags";
+import type { User } from "@/types/user";
 import toast from "react-hot-toast";
+import Avatar from "./Avatar";
 
 interface NewChatModalProps {
   onClose: () => void;
@@ -14,12 +18,13 @@ interface NewChatModalProps {
 }
 
 export default function NewChatModal({ onClose, onCreated }: NewChatModalProps) {
-  const [roomType, setRoomType] = useState<RoomType>("DIRECT");
-  const [participantIds, setParticipantIds] = useState("");
-  const [chatName, setChatName] = useState("");
+  const [userId, setUserId] = useState("");
+  const [found, setFound] = useState<User | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const user = useUserStore((state) => state.user);
+  const rooms = useRoomStore((state) => state.rooms);
+  const upsertRoom = useRoomStore((state) => state.upsertRoom);
   const setRooms = useRoomStore((state) => state.setRooms);
 
   useEffect(() => {
@@ -31,6 +36,15 @@ export default function NewChatModal({ onClose, onCreated }: NewChatModalProps) 
     return () => window.removeEventListener("keydown", handleEscape);
   }, [onClose, isSubmitting]);
 
+  useEffect(() => {
+    const id = userId.trim();
+    setFound(null);
+    if (!flags.userLookup || id.length < 36) return;
+    getUserById(id)
+      .then(setFound)
+      .catch(() => setFound(null));
+  }, [userId]);
+
   const handleNewChat = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -39,64 +53,40 @@ export default function NewChatModal({ onClose, onCreated }: NewChatModalProps) 
       return;
     }
 
-    const ids = [
-      ...new Set(
-        participantIds
-          .split(",")
-          .map((id) => id.trim())
-          .filter(Boolean),
-      ),
-    ];
+    const id = userId.trim();
 
-    if (ids.length === 0) {
-      toast.error("Please enter at least one participant ID.");
+    if (!id) {
+      toast.error("Please enter a user ID.");
       return;
     }
 
-    if (ids.includes(user.id)) {
-      toast.error("You cannot add yourself as a participant.");
-      return;
-    }
-
-    const trimmedChatName = chatName.trim();
-
-    if (roomType === "GROUP" && !trimmedChatName) {
-      toast.error("Please enter a group name.");
+    if (id === user.id) {
+      toast.error("You cannot start a chat with yourself.");
       return;
     }
 
     try {
       setIsSubmitting(true);
 
-      const roomData = {
-        name: roomType === "GROUP" ? trimmedChatName : [user.id, ...ids].join("-"),
-        type: roomType,
-        participants: [user.id, ...ids],
-      };
-
-      const newRoom = await createRoom(roomData);
+      const newRoom = await createDirectRoom(id);
 
       if (!isRoom(newRoom)) {
         toast.error("The server returned an invalid room response.");
         return;
       }
 
-      setRooms((prev) => {
-        if (prev.some((room) => room.id === newRoom.id)) return prev;
-        return [...prev, { ...newRoom, messages: [], unreadCount: 0 }];
-      });
+      if (rooms.some((room) => room.id === newRoom.id)) {
+        upsertRoom(newRoom);
+      } else {
+        setRooms((prev) => [{ ...newRoom, messages: [], hasMore: true }, ...prev]);
+      }
 
-      toast.success(
-        roomType === "GROUP"
-          ? `Group "${trimmedChatName}" created successfully.`
-          : "Direct conversation created successfully.",
-      );
-
-      onCreated?.(newRoom);
+      toast.success("Chat started.");
+      onCreated?.({ ...newRoom, messages: [], hasMore: true });
       onClose();
     } catch (error) {
-      // The Axios response interceptor displays API errors globally.
       console.error("Failed to create room:", error);
+      toast.error("Could not start the chat. Check the user ID.");
     } finally {
       setIsSubmitting(false);
     }
@@ -112,8 +102,8 @@ export default function NewChatModal({ onClose, onCreated }: NewChatModalProps) 
       <div className="w-full max-w-md rounded-xl border border-zinc-700 bg-zinc-800 p-5 shadow-xl text-white">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h2 className="text-lg font-semibold">New conversation</h2>
-            <p className="text-xs text-zinc-400 mt-1">Start a direct conversation or create a group.</p>
+            <h2 className="text-lg font-semibold">New chat</h2>
+            <p className="text-xs text-zinc-400 mt-1">Start a chat with someone using their user ID.</p>
           </div>
 
           <button
@@ -127,60 +117,22 @@ export default function NewChatModal({ onClose, onCreated }: NewChatModalProps) 
         </div>
 
         <form onSubmit={handleNewChat} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="room-type" className="text-sm font-medium">
-              Conversation type
-            </label>
+          <Input
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            placeholder="Enter the user's ID"
+            disabled={isSubmitting}
+            required
+            className="bg-zinc-700 border-zinc-600 text-white"
+          />
 
-            <select
-              id="room-type"
-              value={roomType}
-              onChange={(e) => setRoomType(e.target.value as RoomType)}
-              disabled={isSubmitting}
-              className="w-full rounded-md border border-zinc-600 bg-zinc-700 px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="DIRECT">Direct message</option>
-              <option value="GROUP">Group chat</option>
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label htmlFor="participant-ids" className="text-sm font-medium">
-              {roomType === "DIRECT" ? "User ID" : "Participant IDs"}
-            </label>
-
-            <Input
-              id="participant-ids"
-              value={participantIds}
-              onChange={(e) => setParticipantIds(e.target.value)}
-              placeholder={roomType === "DIRECT" ? "Enter the user's ID" : "Enter IDs separated by commas"}
-              disabled={isSubmitting}
-              required
-              className="bg-zinc-700 border-zinc-600 text-white"
-            />
-
-            {roomType === "GROUP" && (
-              <p className="text-xs text-zinc-400">
-                Separate multiple participant IDs with commas. You will be added automatically.
-              </p>
-            )}
-          </div>
-
-          {roomType === "GROUP" && (
-            <div className="flex flex-col gap-2">
-              <label htmlFor="chat-name" className="text-sm font-medium">
-                Group name
-              </label>
-
-              <Input
-                id="chat-name"
-                value={chatName}
-                onChange={(e) => setChatName(e.target.value)}
-                placeholder="Enter group name"
-                disabled={isSubmitting}
-                required
-                className="bg-zinc-700 border-zinc-600 text-white"
-              />
+          {found && (
+            <div className="flex items-center gap-3 bg-zinc-700 rounded-md p-2">
+              <Avatar src={found.avatarUrl} name={found.fullName} size={36} />
+              <div>
+                <p className="text-sm">{found.fullName}</p>
+                <p className="text-xs text-zinc-400">@{found.username}</p>
+              </div>
             </div>
           )}
 
@@ -189,17 +141,14 @@ export default function NewChatModal({ onClose, onCreated }: NewChatModalProps) 
               Cancel
             </Button>
 
-            <Button
-              type="submit"
-              disabled={isSubmitting || !participantIds.trim() || (roomType === "GROUP" && !chatName.trim())}
-            >
+            <Button type="submit" disabled={isSubmitting || !userId.trim()}>
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin mr-2" />
-                  Creating...
+                  Starting...
                 </>
               ) : (
-                "Create conversation"
+                "Start chat"
               )}
             </Button>
           </div>

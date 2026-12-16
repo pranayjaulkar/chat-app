@@ -3,9 +3,11 @@ import type { User } from "./user";
 
 export type RoomType = "DIRECT" | "GROUP";
 
-export type RoomParticipant = User;
+export type ParticipantRole = "ADMIN" | "MEMBER";
 
-export interface Room {
+export type RoomParticipant = User & { role: ParticipantRole };
+
+export interface RoomResponse {
   id: string;
   name: string | null;
   type: RoomType;
@@ -13,11 +15,21 @@ export interface Room {
   createdBy: string;
   updatedAt: string;
   participants: RoomParticipant[];
-  messages: Message[];
+  alias: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+  myRole: ParticipantRole;
+  otherParticipantsActive: boolean;
   unreadCount: number;
+  lastMessage: Message | null;
 }
 
-export function isRoom(obj: any): obj is Room {
+export type Room = RoomResponse & {
+  messages: Message[];
+  hasMore: boolean;
+};
+
+export function isRoom(obj: any): obj is RoomResponse {
   return (
     obj !== null &&
     typeof obj === "object" &&
@@ -36,25 +48,44 @@ export function isRoom(obj: any): obj is Room {
         typeof p.username === "string" &&
         typeof p.firstName === "string" &&
         typeof p.lastName === "string" &&
-        typeof p.fullName === "string" &&
-        typeof p.email === "string",
+        typeof p.fullName === "string",
     )
   );
 }
 
 export interface CreateRoomData {
   name: string;
-  type: "DIRECT" | "GROUP";
+  type: RoomType;
   participants: string[];
 }
 
+export interface CreateDirectRoomData {
+  userId: string;
+}
+
 export interface UpdateRoomData {
-  name?: string;
-  type?: "DIRECT" | "GROUP";
+  name: string;
+}
+
+export interface UpdateAliasData {
+  alias: string | null;
+}
+
+export interface AddParticipantsData {
+  userIds: string[];
+}
+
+export interface UpdateParticipantRoleData {
+  role: ParticipantRole;
+}
+
+export interface DeleteRoomResponse {
+  roomId: string;
+  permanentlyDeleted: boolean;
 }
 
 export interface PaginatedRooms {
-  content: Omit<Room, "messages" | "unreadCount">[];
+  content: RoomResponse[];
   totalElements: number;
   totalPages: number;
   number: number;

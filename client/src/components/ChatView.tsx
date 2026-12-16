@@ -1,177 +1,188 @@
 import type { Room } from "@/types/room";
-import { ArrowLeft, Send, User as UserIcon, Users, MoreVertical, Loader2, MessageSquare, Trash2 } from "lucide-react";
+import { ArrowLeft, MessageSquare, MoreVertical, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Input } from "@/components/ui/input";
-import { useSocketStore } from "@/hooks/useSocketStore";
-import { getMessages, createMessage } from "@/api/message";
-import { deleteRoom } from "@/api/room";
+import { getMessages, createMessage, sendAttachment, markRead } from "@/api/message";
 import toast from "react-hot-toast";
 import { MessageStatus, type Message } from "@/types/message";
-import type { PageResponse } from "@/types";
-import { useUserStore } from "@/hooks/useUserStore";
-import type { User } from "@/types/user";
-import axios from "axios";
 import { useRoomStore } from "@/hooks/useRoomsStore";
+import { useSocketStore } from "@/hooks/useSocketStore";
+import { usePresenceStore } from "@/hooks/usePresenceStore";
+import { useUserStore } from "@/hooks/useUserStore";
+import { normalizeMessage } from "@/lib/normalize";
 import { messageSort } from "@/lib/utils";
+import type { User } from "@/types/user";
+import Avatar from "./Avatar";
+import ChatSearchPanel from "./ChatSearchPanel";
+import MessageInput from "./MessageInput";
+import MessageList from "./MessageList";
+
+const PAGE_SIZE = 30;
+
+export interface JumpTarget {
+  roomId: string;
+  message: Message;
+}
 
 interface ChatViewProps {
   room: Room | null;
   currentUserId: string;
+  jumpTarget: JumpTarget | null;
+  onJumpHandled: () => void;
   onBack?: () => void;
-  onDeleted?: (roomId: string) => void;
+  onOpenDetails: () => void;
+  onRequestDelete: (room: Room) => void;
 }
 
-export default function ChatView({ room, currentUserId, onBack, onDeleted }: ChatViewProps) {
-  const [message, setMessage] = useState("");
+const formatLastSeen = (iso?: string | null) => (iso ? `last seen ${new Date(iso).toLocaleString()}` : "");
+
+export default function ChatView({
+  room,
+  currentUserId,
+  jumpTarget,
+  onJumpHandled,
+  onBack,
+  onOpenDetails,
+  onRequestDelete,
+}: ChatViewProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [jumpToId, setJumpToId] = useState<string | null>(null);
+  const loadingOlderRef = useRef(false);
 
   const client = useSocketStore((state) => state.client);
   const user = useUserStore((state) => state.user);
+  const presence = usePresenceStore((state) => state.byUserId);
+  const typing = usePresenceStore((state) => state.typing);
   const setRoomMessages = useRoomStore((state) => state.setRoomMessages);
+  const prependMessages = useRoomStore((state) => state.prependMessages);
   const updateRoomMessages = useRoomStore((state) => state.updateRoomMessages);
 
-  const messages = room?.messages ?? [];
+  const roomId = room?.id ?? null;
+  const lastMessage = room?.messages.at(-1);
 
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const fetchLatest = async (id: string) => {
+    setIsLoading(true);
+    setLoadError(false);
+    try {
+      const page = await getMessages(id, undefined, PAGE_SIZE);
+      setRoomMessages(id, page.messages, page.hasMore);
+    } catch (error) {
+      setLoadError(true);
+      console.error("Failed to fetch messages:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-  // Fetch messages and subscribe to real-time updates.
   useEffect(() => {
-    if (!room) return;
+    if (!roomId) return;
+    setIsSearching(false);
+    setIsMenuOpen(false);
+    fetchLatest(roomId);
+  }, [roomId, client]);
 
-    const roomId = room.id;
-    let cancelled = false;
+  useEffect(() => {
+    if (!roomId || isLoading || !lastMessage) return;
+    if (lastMessage.sender.id === currentUserId && !room?.unreadCount) return;
+    markRead(roomId).catch(() => {});
+  }, [roomId, isLoading, lastMessage?.id]);
 
-    const fetchRoomMessages = async () => {
-      setIsLoading(true);
-      setLoadError(false);
+  const loadOlder = async () => {
+    if (!roomId || loadingOlderRef.current) return;
+    const current = useRoomStore.getState().rooms.find((r) => r.id === roomId);
+    const oldest = current?.messages[0];
+    if (!current || !oldest || !current.hasMore) return;
 
-      try {
-        const response: PageResponse<Message> = await getMessages(roomId, 0, 100);
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      const page = await getMessages(roomId, oldest.id, PAGE_SIZE);
+      prependMessages(roomId, page.messages, page.hasMore);
+    } catch (error) {
+      console.error("Failed to load older messages:", error);
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  };
 
-        if (cancelled) return;
-
-        setRoomMessages(roomId, response.content);
-      } catch (error) {
-        if (!cancelled) {
-          setLoadError(true);
-          console.error("Failed to fetch messages:", error);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
+  const jumpTo = async (target: Message) => {
+    if (!roomId) return;
+    for (let i = 0; i < 30; i++) {
+      const current = useRoomStore.getState().rooms.find((r) => r.id === roomId);
+      if (!current) return;
+      if (current.messages.some((m) => m.id === target.id)) {
+        setJumpToId(target.id);
+        return;
       }
-    };
+      if (!current.hasMore) break;
+      await loadOlder();
+    }
+    toast.error("Could not find that message");
+  };
 
-    fetchRoomMessages();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [room?.id, client]);
-
-  // Scroll to the latest message.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isLoading]);
+    if (!jumpTarget || !roomId || jumpTarget.roomId !== roomId || isLoading) return;
+    onJumpHandled();
+    jumpTo(jumpTarget.message);
+  }, [jumpTarget, roomId, isLoading]);
 
-  // Send a message through the REST API.
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSend = async (content: string, file: File | null): Promise<boolean> => {
+    if (!room || isSending || isLoading || loadError) return false;
 
-    const content = message.trim();
-
-    if (!content || !room || isSending || isLoading || loadError) return;
+    if (file) {
+      setIsSending(true);
+      try {
+        const saved = await sendAttachment(room.id, file, content);
+        updateRoomMessages(room.id, (prev) =>
+          prev.some((m) => m.id === saved.id) ? prev : [...prev, saved].sort(messageSort),
+        );
+        return true;
+      } catch (error) {
+        console.error("Failed to send attachment:", error);
+        toast.error("Could not send the file");
+        return false;
+      } finally {
+        setIsSending(false);
+      }
+    }
 
     const temporaryId = crypto.randomUUID();
-
-    const optimisticMessage: Message = {
+    const optimisticMessage: Message = normalizeMessage({
       id: temporaryId,
       content,
       sender: user as User,
       status: MessageStatus.SENDING,
       createdAt: new Date().toISOString(),
-      read: false,
-      received: false,
       roomId: room.id,
-    };
+    });
 
-    setMessage("");
     updateRoomMessages(room.id, (prev) => [...prev, optimisticMessage]);
     setIsSending(true);
 
     try {
-      const response: Message = await createMessage(room.id, {
-        content,
-      });
-
-      const savedMessage = response;
+      const saved = await createMessage(room.id, { content });
 
       updateRoomMessages(room.id, (prev) => {
-        // Remove the optimistic message.
         const withoutTemporary = prev.filter((msg) => msg.id !== temporaryId);
-
-        // The WebSocket might have delivered this message already.
-        if (withoutTemporary.some((msg) => msg.id === savedMessage.id)) {
-          return withoutTemporary;
-        }
-
-        return [...withoutTemporary, savedMessage].sort(messageSort);
+        if (withoutTemporary.some((msg) => msg.id === saved.id)) return withoutTemporary;
+        return [...withoutTemporary, saved].sort(messageSort);
       });
+      return true;
     } catch (error) {
       console.error("Failed to send message:", error);
-
       updateRoomMessages(room.id, (prev) =>
         prev.map((msg) => (msg.id === temporaryId ? { ...msg, status: MessageStatus.FAILED } : msg)),
       );
-
-      setMessage(content);
+      return false;
     } finally {
       setIsSending(false);
-      requestAnimationFrame(() => {
-        inputRef.current?.focus();
-      });
     }
   };
-
-  // Delete the conversation.
-  const handleDeleteRoom = async () => {
-    if (!room || isDeleting) return;
-
-    const confirmed = window.confirm("Are you sure you want to delete this conversation?");
-
-    if (!confirmed) return;
-
-    setIsDeleting(true);
-    setIsMenuOpen(false);
-
-    try {
-      await deleteRoom(room.id);
-
-      toast.success("Conversation deleted successfully");
-      onDeleted?.(room.id);
-    } catch (error) {
-      console.error("Failed to delete room:", error);
-      let errMessage = "Something went wrong! Please try again.";
-      if (axios.isAxiosError(error) && error.response?.data?.message?.length) {
-        errMessage = error.response.data.message;
-      }
-      toast.error(errMessage);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  const formatTime = (date: Date) =>
-    date.toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
 
   if (!room) {
     return (
@@ -189,40 +200,47 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
     );
   }
 
-  const otherParticipant = room.participants.find((participant) => participant.id !== currentUserId);
+  const other = room.participants.find((p) => p.id !== currentUserId);
+  const otherPresence = other ? presence[other.id] : undefined;
+  const isOnline = otherPresence?.online ?? other?.online ?? false;
+  const lastSeen = otherPresence?.lastSeenAt ?? other?.lastSeenAt;
+  const typingNames = Object.values(typing[room.id] ?? {});
 
-  const displayName =
-    room.type === "GROUP" ? (room.name ?? "Unnamed group") : (otherParticipant?.fullName ?? "Unknown user");
+  let subtitle = "";
+  if (typingNames.length > 0) subtitle = room.type === "GROUP" ? `${typingNames.join(", ")} typing...` : "typing...";
+  else if (room.type === "GROUP") subtitle = `${room.participants.length} participants`;
+  else if (isOnline) subtitle = "online";
+  else subtitle = formatLastSeen(lastSeen);
 
   return (
     <div className="flex-1 min-w-0 flex flex-col bg-zinc-900">
-      {/* Header */}
       <header className="h-16 shrink-0 px-4 flex items-center justify-between border-b border-zinc-700 bg-zinc-800">
         <div className="flex items-center gap-3 min-w-0">
           <button onClick={onBack} className="md:hidden text-zinc-300 hover:text-white">
             <ArrowLeft className="size-5" />
           </button>
 
-          <div className="size-10 rounded-full bg-zinc-600 flex items-center justify-center shrink-0">
-            {room.type === "GROUP" ? (
-              <Users className="size-6 text-white" />
-            ) : (
-              <UserIcon className="size-6 text-white" />
-            )}
-          </div>
+          <button onClick={onOpenDetails} className="flex items-center gap-3 min-w-0 text-left cursor-pointer">
+            <Avatar src={room.avatarUrl} name={room.displayName} group={room.type === "GROUP"} size={40} online={room.type === "DIRECT" && isOnline} />
 
-          <div className="min-w-0">
-            <h2 className="text-white font-semibold text-sm truncate">{displayName}</h2>
-
-            <p className="text-xs text-zinc-400">{room.participants.length} participants</p>
-          </div>
+            <div className="min-w-0">
+              <h2 className="text-white font-semibold text-sm truncate">{room.displayName}</h2>
+              <p className={`text-xs truncate ${typingNames.length ? "text-green-400" : "text-zinc-400"}`}>{subtitle}</p>
+            </div>
+          </button>
         </div>
 
-        {/* Options menu */}
-        <div className="relative">
+        <div className="flex items-center gap-1 relative">
+          <button
+            onClick={() => setIsSearching((v) => !v)}
+            className="text-zinc-400 hover:text-white p-2 rounded-full hover:bg-zinc-700 transition"
+            title="Search in chat"
+          >
+            <Search className="size-5" />
+          </button>
+
           <button
             onClick={() => setIsMenuOpen((prev) => !prev)}
-            disabled={isDeleting}
             className="text-zinc-400 hover:text-white p-2 rounded-full hover:bg-zinc-700 transition"
             title="Chat options"
           >
@@ -239,13 +257,14 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
 
               <div className="absolute right-0 top-full mt-2 w-44 bg-zinc-800 border border-zinc-700 rounded-lg shadow-xl z-20 py-1">
                 <button
-                  onClick={handleDeleteRoom}
-                  disabled={isDeleting}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-red-400 hover:bg-zinc-700 transition disabled:opacity-50"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onRequestDelete(room);
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-red-400 hover:bg-zinc-700 transition"
                 >
-                  {isDeleting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-
-                  {isDeleting ? "Deleting..." : "Delete chat"}
+                  <Trash2 className="size-4" />
+                  Delete chat
                 </button>
               </div>
             </>
@@ -253,104 +272,43 @@ export default function ChatView({ room, currentUserId, onBack, onDeleted }: Cha
         </div>
       </header>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
-        {isLoading ? (
-          <div className="h-full flex flex-col items-center justify-center gap-3 text-zinc-400">
-            <Loader2 className="size-7 animate-spin" />
-            <p className="text-sm">Loading messages...</p>
-          </div>
-        ) : loadError ? (
-          <div className="h-full flex flex-col items-center justify-center gap-2">
-            <p className="text-red-400 text-sm">Unable to load messages.</p>
+      {isSearching && (
+        <ChatSearchPanel
+          roomId={room.id}
+          onClose={() => setIsSearching(false)}
+          onPick={(message) => jumpTo(message)}
+        />
+      )}
 
-            <button
-              onClick={() => {
-                // Re-trigger fetching by reloading the current room.
-                setLoadError(false);
-                setIsLoading(true);
-                getMessages(room.id, 0, 100)
-                  .then((response: PageResponse<Message>) => {
-                    setRoomMessages(room.id, response.content);
-                  })
-                  .catch(() => setLoadError(true))
-                  .finally(() => setIsLoading(false));
-              }}
-              className="text-sm text-white underline"
-            >
-              Try again
-            </button>
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center gap-2">
-            <MessageSquare className="size-8 text-zinc-600" />
-            <p className="text-white text-sm font-medium">No messages yet</p>
-            <p className="text-zinc-400 text-xs">Send a message to start the conversation.</p>
-          </div>
-        ) : (
-          messages.map((msg) => {
-            const isMine = msg.sender.id === currentUserId;
-
-            const sender = room.participants.find((participant) => participant.id === msg.sender.id);
-
-            const senderName = isMine ? "You" : (sender?.fullName ?? "Unknown user");
-
-            return (
-              <div key={msg.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[80%] md:max-w-[65%] flex flex-col ${isMine ? "items-end" : "items-start"}`}>
-                  <span className="text-xs text-zinc-400 mb-1 px-1">{senderName}</span>
-
-                  <div
-                    className={`rounded-xl px-4 py-2.5 ${
-                      isMine ? "bg-blue-600 text-white rounded-br-sm" : "bg-zinc-800 text-white rounded-bl-sm"
-                    } ${msg.status === MessageStatus.FAILED ? "bg-red-500" : ""}`}
-                  >
-                    <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
-
-                    <div className="flex items-center justify-end gap-2 mt-1">
-                      <span className="text-[10px] opacity-60">{formatTime(new Date(msg.createdAt))}</span>
-
-                      {isMine && (
-                        <span className={"text-[10px] opacity-70"}>
-                          {msg.status === MessageStatus.SENDING
-                            ? "Sending..."
-                            : msg.status === MessageStatus.FAILED
-                              ? MessageStatus.FAILED
-                              : "Sent"}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })
-        )}
-
-        <div ref={bottomRef} />
-      </div>
-
-      {/* Message input */}
-      <form onSubmit={handleSendMessage} className="shrink-0 p-3 md:p-4 border-t border-zinc-700 bg-zinc-800">
-        <div className="flex items-center gap-3 max-w-5xl mx-auto">
-          <Input
-            ref={inputRef}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="Type a message..."
-            disabled={isLoading || loadError}
-            className="flex-1 bg-zinc-700 border-zinc-600 text-white placeholder:text-zinc-400"
-          />
-
-          <button
-            type="submit"
-            disabled={!message.trim() || isSending || isLoading || loadError}
-            className="size-10 shrink-0 flex items-center justify-center rounded-full bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed transition"
-          >
-            {isSending ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5" />}
+      {loadError ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-2">
+          <p className="text-red-400 text-sm">Unable to load messages.</p>
+          <button onClick={() => fetchLatest(room.id)} className="text-sm text-white underline">
+            Try again
           </button>
         </div>
-      </form>
+      ) : (
+        <MessageList
+          roomId={room.id}
+          messages={room.messages}
+          participants={room.participants}
+          currentUserId={currentUserId}
+          isLoading={isLoading}
+          hasMore={room.hasMore}
+          loadingOlder={loadingOlder}
+          onLoadOlder={loadOlder}
+          jumpToId={jumpToId}
+          onJumped={() => setJumpToId(null)}
+        />
+      )}
+
+      <MessageInput
+        key={room.id}
+        roomId={room.id}
+        disabled={isLoading || loadError}
+        isSending={isSending}
+        onSend={handleSend}
+      />
     </div>
   );
 }

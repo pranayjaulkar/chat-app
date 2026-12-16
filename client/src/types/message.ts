@@ -8,15 +8,39 @@ export const MessageStatus = {
 
 export type MessageStatus = (typeof MessageStatus)[keyof typeof MessageStatus];
 
+export type DeliveryStatus = "SENT" | "DELIVERED" | "READ";
+
 export type Message = {
   id: string;
   content: string;
   createdAt: string;
   sender: User;
-  status?: MessageStatus;
-  read: boolean;
-  received: boolean;
   roomId: string;
+  deliveryStatus: DeliveryStatus;
+  edited: boolean;
+  editedAt: string | null;
+  deleted: boolean;
+  attachmentUrl: string | null;
+  attachmentName: string | null;
+  attachmentType: string | null;
+  attachmentSize: number | null;
+  status?: MessageStatus;
+};
+
+export type MessagePage = {
+  messages: Message[];
+  hasMore: boolean;
+};
+
+export type MessageSearchHit = {
+  message: Message;
+  roomId: string;
+  roomDisplayName: string;
+};
+
+export type MessageSearchPage = {
+  hits: MessageSearchHit[];
+  hasMore: boolean;
 };
 
 export function isMessage(obj: any): obj is Message {
